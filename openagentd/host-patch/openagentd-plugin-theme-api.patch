@@ -1,0 +1,1323 @@
+diff --git a/appv3/crates/agent/data/sse_events.json b/appv3/crates/agent/data/sse_events.json
+index 024d5b4..a9e1859 100644
+--- a/appv3/crates/agent/data/sse_events.json
++++ b/appv3/crates/agent/data/sse_events.json
+@@ -43,6 +43,7 @@
+     "preview_agent_pages",
+     "plugin_ui_event",
+     "plugin_status_changed",
++    "plugin_theme_changed",
+     "stream_resume",
+     "session_event",
+     "session_stream_end"
+diff --git a/appv3/crates/api/src/plugin_ui.rs b/appv3/crates/api/src/plugin_ui.rs
+index c0c8572..7cbbda7 100644
+--- a/appv3/crates/api/src/plugin_ui.rs
++++ b/appv3/crates/api/src/plugin_ui.rs
+@@ -28,15 +28,25 @@ struct StatusOverride {
+ }
+ 
+ type StatusMap = HashMap<String, HashMap<String, StatusOverride>>;
++type ThemeMap = HashMap<String, Value>;
+ 
+ fn statuses() -> &'static RwLock<StatusMap> {
+     static S: OnceLock<RwLock<StatusMap>> = OnceLock::new();
+     S.get_or_init(Default::default)
+ }
+ 
+-/// Clear live status overrides when a plugin reloads or stops.
++fn themes() -> &'static RwLock<ThemeMap> {
++    static T: OnceLock<RwLock<ThemeMap>> = OnceLock::new();
++    T.get_or_init(Default::default)
++}
++
++/// Clear live status and theme overrides when a plugin reloads or stops.
+ pub fn clear_status(plugin: &str) {
+     statuses().write().unwrap_or_else(|p| p.into_inner()).remove(plugin);
++    let removed = themes().write().unwrap_or_else(|p| p.into_inner()).remove(plugin).is_some();
++    if removed {
++        appv3_agent::broadcaster::publish("plugin_theme_changed", json!({ "plugin": plugin, "theme": Value::Null }));
++    }
+ }
+ 
+ fn settings_file(name: &str) -> PathBuf {
+@@ -96,6 +106,20 @@ pub fn install_ui_sink() {
+             }
+             appv3_agent::broadcaster::publish("plugin_status_changed", json!({ "plugin": plugin, "id": id, "label": label, "tone": tone, "tooltip": tooltip }));
+         }
++        UiAction::SetTheme { theme } => {
++            {
++                let mut map = themes().write().unwrap_or_else(|p| p.into_inner());
++                match &theme {
++                    Some(v) => {
++                        map.insert(plugin.to_string(), v.clone());
++                    }
++                    None => {
++                        map.remove(plugin);
++                    }
++                }
++            }
++            appv3_agent::broadcaster::publish("plugin_theme_changed", json!({ "plugin": plugin, "theme": theme }));
++        }
+     }));
+ }
+ 
+@@ -103,7 +127,8 @@ pub fn install_ui_sink() {
+ fn contribution(f: &Found) -> Option<Value> {
+     let b = f.bundle.as_ref().ok().filter(|_| f.enabled)?;
+     let c = &b.contributes;
+-    if c.is_empty() {
++    let active_theme = themes().read().unwrap_or_else(|p| p.into_inner()).get(&b.name).cloned();
++    if c.is_empty() && active_theme.is_none() {
+         return None;
+     }
+     // A command whose handler the loaded code does not have would only fail when run.
+@@ -154,6 +179,9 @@ fn contribution(f: &Found) -> Option<Value> {
+             .collect();
+         out.insert("status_items".into(), json!(items));
+     }
++    if let Some(theme) = active_theme {
++        out.insert("theme".into(), theme);
++    }
+     Some(Value::Object(out))
+ }
+ 
+diff --git a/appv3/crates/api/tests/plugin_ui.rs b/appv3/crates/api/tests/plugin_ui.rs
+index a89d511..6e2dadb 100644
+--- a/appv3/crates/api/tests/plugin_ui.rs
++++ b/appv3/crates/api/tests/plugin_ui.rs
+@@ -288,3 +288,64 @@ return {
+         other => panic!("expected Parts with mcp_app, got {other:?}"),
+     }
+ }
++
++#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
++async fn plugin_ui_set_theme_exposes_declarative_theme_and_clears_on_disable() {
++    let e = env().await;
++    let _g = serial().lock().await;
++    e.fresh_all().await;
++    let dir = e.plugins.join("theme-kit");
++    write(
++        &dir.join("plugin.json"),
++        &json!({
++            "$schema": appv3_plugins::PLUGIN_SCHEMA,
++            "name": "theme-kit",
++            "version": "1.0.0",
++            "extensions": {
++                "dev.openagentd": {
++                    "api": 2,
++                    "contributes": {
++                        "commands": [{ "id": "apply", "title": "Apply Theme", "run": "apply" }]
++                    }
++                }
++            }
++        })
++        .to_string(),
++    );
++    write(
++        &dir.join("dev.openagentd/plugin.ts"),
++        r##"
++import { ui } from "openagentd";
++ui.setTheme({ themeId: "glacier-light", tokens: { "--bg-page": "#FAFDFF" }, gradient: { enabled: true, stops: [[234,67,53],[251,188,4],[52,168,83],[66,133,244]] } });
++export default {
++  commands: {
++    apply() {
++      ui.setTheme({ themeId: "glacier-dark", appearance: "dark", tokens: { "--bg-page": "#0D1522" } });
++      return { ok: true };
++    }
++  }
++};
++"##,
++    );
++    let (st, _) = e.call("POST", "/api/plugins/reload", None).await;
++    assert_eq!(st, StatusCode::OK);
++
++    let (st, c) = e.call("GET", "/api/plugins/contributions", None).await;
++    assert_eq!(st, StatusCode::OK);
++    let p = c["plugins"].as_array().unwrap().iter().find(|p| p["plugin"] == "theme-kit").expect("theme-kit contribution");
++    assert_eq!(p["theme"]["themeId"], "glacier-light");
++    assert_eq!(p["theme"]["tokens"]["--bg-page"], "#FAFDFF");
++
++    let (st, _) = e.call("POST", "/api/plugins/bundles/theme-kit/commands/apply", Some(json!({}))).await;
++    assert_eq!(st, StatusCode::OK);
++    let (_, c2) = e.call("GET", "/api/plugins/contributions", None).await;
++    let p2 = c2["plugins"].as_array().unwrap().iter().find(|p| p["plugin"] == "theme-kit").unwrap();
++    assert_eq!(p2["theme"]["themeId"], "glacier-dark");
++    assert_eq!(p2["theme"]["appearance"], "dark");
++
++    // Disabling the plugin clears its live theme immediately.
++    let (st, _) = e.call("PUT", "/api/plugins/bundles/theme-kit", Some(json!({"enabled": false}))).await;
++    assert_eq!(st, StatusCode::OK);
++    let (_, c3) = e.call("GET", "/api/plugins/contributions", None).await;
++    assert!(c3["plugins"].as_array().unwrap().iter().all(|p| p["plugin"] != "theme-kit"));
++}
+diff --git a/appv3/crates/jsplugin/openagentd.d.ts b/appv3/crates/jsplugin/openagentd.d.ts
+index e249ef4..1c047e6 100644
+--- a/appv3/crates/jsplugin/openagentd.d.ts
++++ b/appv3/crates/jsplugin/openagentd.d.ts
+@@ -647,10 +647,11 @@ declare module "openagentd" {
+   export const bundle: { name: string; root: string; dataDir: string } | null;
+   /** The plugin's saved settings, with the defaults its schema declares; `{}` in a single-file plugin. Read fresh on each call. */
+   export function settings(): Record<string, Json>;
+-  /** Push live events to open panels and update contributed status chips (API 2). */
++  /** Push live events to open panels, update status chips, and apply declarative themes (API 2). */
+   export const ui: {
+     emit(panelId: string, event: string, payload?: Json): void;
+     setStatus(itemId: string, opts: { label?: string | null; tone?: "ok" | "warn" | "error" | "info" | null; tooltip?: string | null }): void;
++    setTheme(theme: Json | null): void;
+   };
+   /** The plugin API this OpenAgentd implements (`extensions["dev.openagentd"].api`). */
+   export const API_VERSION: 2;
+diff --git a/appv3/crates/jsplugin/src/prelude.js b/appv3/crates/jsplugin/src/prelude.js
+index 4029acb..3df2cf4 100644
+--- a/appv3/crates/jsplugin/src/prelude.js
++++ b/appv3/crates/jsplugin/src/prelude.js
+@@ -559,6 +559,7 @@
+     ui: {
+       emit: (panel, event, payload = null) => { sync("uiEmit", { panel: String(panel), event: String(event), payload }); },
+       setStatus: (id, opts = {}) => { sync("uiSetStatus", { id: String(id), label: opts?.label ?? null, tone: opts?.tone ?? null, tooltip: opts?.tooltip ?? null }); },
++      setTheme: (theme = null) => { sync("uiSetTheme", { theme: theme && typeof theme === "object" ? theme : null }); },
+     },
+     // The plugin API this server implements (`extensions["dev.openagentd"].api`).
+     API_VERSION: 2,
+diff --git a/appv3/crates/luauplugin/src/prelude.luau b/appv3/crates/luauplugin/src/prelude.luau
+index ae59176..7e85a43 100644
+--- a/appv3/crates/luauplugin/src/prelude.luau
++++ b/appv3/crates/luauplugin/src/prelude.luau
+@@ -209,6 +209,9 @@ local oad = {
+ 				tooltip = o.tooltip,
+ 			})
+ 		end,
++		setTheme = function(theme: any)
++			callSync("uiSetTheme", { theme = if type(theme) == "table" then jsonSafe(theme) else nil })
++		end,
+ 	},
+ 	native = function(name: string, arg: any)
+ 		return callSync("native", { name = name, arg = arg })
+diff --git a/appv3/crates/plugin-host/src/host.rs b/appv3/crates/plugin-host/src/host.rs
+index 7627aaa..e9f8d5e 100644
+--- a/appv3/crates/plugin-host/src/host.rs
++++ b/appv3/crates/plugin-host/src/host.rs
+@@ -352,6 +352,16 @@ pub fn sync_call(st: &HostState, name: &str, arg: Value) -> NResult {
+             }
+             Ok(Value::Null)
+         }
++        "uiSetTheme" => {
++            if st.policy.is_some() {
++                let theme = match arg.get("theme") {
++                    Some(Value::Object(_)) => arg.get("theme").cloned(),
++                    _ => None,
++                };
++                sandbox::dispatch_ui(&st.plugin, sandbox::UiAction::SetTheme { theme });
++            }
++            Ok(Value::Null)
++        }
+         "pyJsonDumps" => Ok(json!(appv3_core::pyjson::dumps(arg.get("value").unwrap_or(&Value::Null)))),
+         "reCompile" => st.regexes.borrow_mut().compile(s(&arg, "pattern"), s(&arg, "flags")).map_err(|e| NativeError::new("SyntaxError", e)),
+         "parseIso" => Ok(parse_iso_ts(arg.get("text").and_then(|x| x.as_str())).map(|t| json!(t)).unwrap_or(Value::Null)),
+diff --git a/appv3/crates/plugin-host/src/sandbox.rs b/appv3/crates/plugin-host/src/sandbox.rs
+index cf85882..40c8b7a 100644
+--- a/appv3/crates/plugin-host/src/sandbox.rs
++++ b/appv3/crates/plugin-host/src/sandbox.rs
+@@ -88,11 +88,13 @@ pub fn settings_of(plugin: &str) -> Value {
+     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| source(plugin))).unwrap_or(Value::Null)
+ }
+ 
+-/// Live UI updates pushed by a plugin bundle (`ui.emit`, `ui.setStatus`).
++/// Live UI updates pushed by a plugin bundle (`ui.emit`, `ui.setStatus`, `ui.setTheme`).
+ #[derive(Debug, Clone)]
+ pub enum UiAction {
+     Emit { panel: String, event: String, payload: Value },
+     SetStatus { id: String, label: Option<String>, tone: Option<String>, tooltip: Option<String> },
++    /// Declarative, sanitized theme & gradient overlay specification (`None` clears it).
++    SetTheme { theme: Option<Value> },
+ }
+ 
+ /// Receives live UI updates from running plugin bundles.
+diff --git a/web/src/__tests__/lib/plugin-theme.test.ts b/web/src/__tests__/lib/plugin-theme.test.ts
+new file mode 100644
+index 0000000..89e9b26
+--- /dev/null
++++ b/web/src/__tests__/lib/plugin-theme.test.ts
+@@ -0,0 +1,90 @@
++import { afterEach, describe, expect, it } from 'bun:test'
++import {
++  applyPluginTheme,
++  clearPluginTheme,
++  isSafeColor,
++  matchPluginThemeShortcut,
++  sanitizeTokens,
++} from '@/lib/plugin-theme'
++import type { PluginContribution } from '@/api/client'
++
++describe('plugin-theme declarative runtime', () => {
++  afterEach(() => {
++    clearPluginTheme()
++  })
++
++  it('sanitizes CSS tokens strictly by allowlist and safe color syntax', () => {
++    expect(isSafeColor('#FAFDFF')).toBe(true)
++    expect(isSafeColor('rgba(234, 67, 53, 0.18)')).toBe(true)
++    expect(isSafeColor('url(https://evil.example/x.png)')).toBe(false)
++    expect(isSafeColor('#fff; background: red')).toBe(false)
++
++    const clean = sanitizeTokens({
++      '--bg-page': '#FAFDFF',
++      '--color-syn-keyword': '#1D4E8F',
++      '--bg-card': 'url(javascript:alert(1))',
++      '--not-allowlisted': '#123456',
++    })
++    expect(clean).toEqual({
++      '--bg-page': '#FAFDFF',
++      '--color-syn-keyword': '#1D4E8F',
++    })
++  })
++
++  it('applies gradient mesh, backdrop, per-panel classes, and cleans up completely', () => {
++    applyPluginTheme({
++      appearance: 'dark',
++      themeId: 'glacier-dark',
++      tokens: { '--bg-page': '#0D1522' },
++      gradient: {
++        enabled: true,
++        paletteName: 'Sakura',
++        stops: [
++          [255, 117, 143],
++          [255, 179, 198],
++          [199, 125, 255],
++          [76, 201, 240],
++        ],
++        intensity: 1.2,
++        seamless: false,
++        syntaxMode: 'palette',
++        components: {
++          terminal: { enabled: false },
++          selection: { enabled: false },
++        },
++      },
++    })
++
++    const root = document.documentElement
++    expect(root.classList.contains('dark')).toBe(true)
++    expect(root.classList.contains('oa-plugin-gradient-active')).toBe(true)
++    expect(root.classList.contains('oa-plugin-gradient-split')).toBe(true)
++    expect(root.classList.contains('oa-plugin-custom-terminal')).toBe(true)
++    expect(root.classList.contains('oa-plugin-no-selection')).toBe(true)
++    expect(root.style.getPropertyValue('--bg-page')).toBe('#0D1522')
++    expect(root.style.getPropertyValue('--oa-g-workbench-mesh')).toContain('radial-gradient')
++    expect(document.getElementById('oa-plugin-aurora-backdrop')).not.toBeNull()
++
++    clearPluginTheme()
++    expect(root.classList.contains('oa-plugin-gradient-active')).toBe(false)
++    expect(root.style.getPropertyValue('--bg-page')).toBe('')
++    expect(root.style.getPropertyValue('--oa-g-workbench-mesh')).toBe('')
++    expect(document.getElementById('oa-plugin-aurora-backdrop')).toBeNull()
++  })
++
++  it('matches declared Alt+Shift shortcuts to contributed plugin commands', () => {
++    const contrib: PluginContribution = {
++      plugin: 'gradient-themes',
++      description: 'Gradient Themes',
++      commands: [{ id: 'roll-palette', title: 'Roll', keywords: [] }],
++      panels: [],
++      settings: false,
++      theme: { shortcuts: { 'Alt+Shift+G': 'roll-palette' } },
++    }
++    const ev = new KeyboardEvent('keydown', { altKey: true, shiftKey: true, code: 'KeyG', key: 'G' })
++    expect(matchPluginThemeShortcut(ev, contrib)).toBe('roll-palette')
++
++    const plain = new KeyboardEvent('keydown', { code: 'KeyG', key: 'g' })
++    expect(matchPluginThemeShortcut(plain, contrib)).toBeNull()
++  })
++})
+diff --git a/web/src/api/client/plugin-ui.ts b/web/src/api/client/plugin-ui.ts
+index 1366f31..5be1d21 100644
+--- a/web/src/api/client/plugin-ui.ts
++++ b/web/src/api/client/plugin-ui.ts
+@@ -34,6 +34,39 @@ export interface PluginStatusItemContribution {
+   tooltip: string | null
+ }
+ 
++export interface PluginThemeGradientComponent {
++  enabled?: boolean
++  customStops?: [number, number, number][] | null
++  customName?: string | null
++}
++
++export interface PluginThemeSpec {
++  appearance?: 'light' | 'dark' | null
++  themeId?: string
++  themeLabel?: string
++  tokens?: Record<string, string>
++  gradient?: {
++    enabled: boolean
++    paletteName?: string
++    stops: [number, number, number][]
++    angles?: { base: number; bar: number; side: number; panel: number }
++    intensity?: number
++    seamless?: boolean
++    syntaxMode?: 'semantic' | 'palette'
++    breathe?: {
++      enabled: boolean
++      wave?: boolean
++      pulse?: boolean
++      shimmer?: boolean
++      morph?: boolean
++      speedPct?: number
++      morphPool?: Array<{ name?: string; stops: [number, number, number][] }>
++    }
++    components?: Record<string, PluginThemeGradientComponent>
++  }
++  shortcuts?: Record<string, string>
++}
++
+ export interface PluginContribution {
+   plugin: string
+   description: string | null
+@@ -45,6 +78,8 @@ export interface PluginContribution {
+   settings_page?: boolean
+   /** Status chips contributed to the workspace header (API v2). */
+   status_items?: PluginStatusItemContribution[]
++  /** Live declarative theme & gradient overlay pushed via `ui.setTheme`. */
++  theme?: PluginThemeSpec | null
+ }
+ 
+ export interface PluginContributionsResponse {
+diff --git a/web/src/api/global-events.ts b/web/src/api/global-events.ts
+index 8a697f7..33157ca 100644
+--- a/web/src/api/global-events.ts
++++ b/web/src/api/global-events.ts
+@@ -29,9 +29,10 @@ export const GLOBAL_EVENT_TYPES = [
+   'session_plan',
+   // The agent opened a preview page: a window keeps it loaded (`PreviewKeepAlive`).
+   'preview_agent_pages',
+-  // Live UI events and status chip updates pushed by running plugin bundles (API v2).
++  // Live UI events, status chip updates, and declarative themes pushed by running plugin bundles (API v2).
+   'plugin_ui_event',
+   'plugin_status_changed',
++  'plugin_theme_changed',
+   // Starts every stream: where it resumes from (see `globalEventStream`).
+   'stream_resume',
+   // Session streams carried on this feed; the stream hub consumes them.
+diff --git a/web/src/components/AgentChatView/index.tsx b/web/src/components/AgentChatView/index.tsx
+index ee9d0ad..001af49 100644
+--- a/web/src/components/AgentChatView/index.tsx
++++ b/web/src/components/AgentChatView/index.tsx
+@@ -633,6 +633,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
+               canvasOpen={workspacePanel !== null}
+               onOpenCanvas={(view) => (view === 'plan' ? handleOpenPlan : handleOpenGit)()}
+               onCloseCanvas={() => setWorkspacePanel(null)}
++              pluginStatus={<PluginStatusChips workspace={workspace ?? null} sessionId={sessionIdState ?? null} />}
+               lead={stage ? (
+                 <ChatHeaderLead
+                   sidebarShown={sidebarShown}
+diff --git a/web/src/components/Dashboard/DashboardView.tsx b/web/src/components/Dashboard/DashboardView.tsx
+index 9cf0d6a..9c060b7 100644
+--- a/web/src/components/Dashboard/DashboardView.tsx
++++ b/web/src/components/Dashboard/DashboardView.tsx
+@@ -29,9 +29,11 @@ import { usePan } from './usePan'
+ export const DIAGRAM_MIN_WIDTH = 720
+ const PAD_X = 52
+ 
+-export function DashboardView({ lead, dragHandlers, selectable = false, lastSession = null, canvasReady = false, canvasOpen = false, onOpenCanvas, onCloseCanvas }: {
++export function DashboardView({ lead, pluginStatus, dragHandlers, selectable = false, lastSession = null, canvasReady = false, canvasOpen = false, onOpenCanvas, onCloseCanvas }: {
+   /** The chat header's lead (the traffic lights' room, the sidebar buttons when it is hidden). */
+   lead?: ReactNode
++  /** Compact status chips contributed by enabled plugins. */
++  pluginStatus?: ReactNode
+   dragHandlers?: HTMLAttributes<HTMLElement>
+   selectable?: boolean
+   /** The session the switch and ⌘E go back to; null before one was opened. */
+@@ -145,7 +147,8 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
+               <X aria-hidden="true" className="size-3" />
+             </Button>
+           )}
+-          <span className={cn('flex min-w-0 justify-end', !filterLabel && 'ml-auto')}>
++          <span className={cn('flex min-w-0 items-center justify-end gap-1.5', !filterLabel && 'ml-auto')}>
++            {pluginStatus}
+             <DashboardSwitch view="dashboard" session={lastSession} />
+           </span>
+         </div>
+diff --git a/web/src/components/plugins/PluginStatusChips.tsx b/web/src/components/plugins/PluginStatusChips.tsx
+index 3c8bc80..2bacb02 100644
+--- a/web/src/components/plugins/PluginStatusChips.tsx
++++ b/web/src/components/plugins/PluginStatusChips.tsx
+@@ -40,10 +40,8 @@ export function PluginStatusChips({ workspace, sessionId }: PluginStatusChipsPro
+           if (item.command) {
+             void runPluginCommand(contribution, item.command, { workspace, sessionId })
+           } else if (item.panel) {
+-            const panel = contribution.panels.find((p) => p.id === item.panel)
+-            if (panel) {
+-              openPluginPanel({ plugin: contribution.plugin, panel: panel.id, title: panel.title, icon: panel.icon, placement: panel.placement })
+-            }
++            const p = contribution.panels.find((x) => x.id === item.panel)
++            if (p) openPluginPanel({ plugin: contribution.plugin, panel: p.id, title: p.title, icon: p.icon, placement: p.placement }, !workspace || contribution.theme != null)
+           }
+         }
+         return (
+diff --git a/web/src/components/plugins/PluginThemeSync.tsx b/web/src/components/plugins/PluginThemeSync.tsx
+new file mode 100644
+index 0000000..db64dc8
+--- /dev/null
++++ b/web/src/components/plugins/PluginThemeSync.tsx
+@@ -0,0 +1,93 @@
++/**
++ * Syncs declarative plugin theme specifications (`ui.setTheme`) from enabled
++ * plugins onto the OpenAgentd document root, binds declared Alt+Shift+<Key>
++ * shortcuts, and hosts floating plugin popovers (such as Gradient Studio) so
++ * theme controls open in one click from anywhere in the app.
++ */
++import { useEffect, useState } from 'react'
++import { X } from 'lucide-react'
++import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
++import { useAgentStore } from '@/stores/useAgentStore'
++import type { PluginPanelTabRequest } from '@/stores/usePluginPanelStore'
++import { applyPluginTheme, clearPluginTheme, matchPluginThemeShortcut } from '@/lib/plugin-theme'
++import { Button } from '@/components/ui/button'
++import { PluginIcon } from './plugin-icon'
++import { PluginPanelView } from './PluginPanelView'
++import { runPluginCommand } from './run-plugin-command'
++
++type FloatingPanel = Omit<PluginPanelTabRequest, 'key'>
++
++export function PluginThemeSync() {
++  const { data } = usePluginContributionsQuery()
++  const active = (data?.plugins ?? []).find((p) => p.theme != null) ?? null
++  const [floating, setFloating] = useState<FloatingPanel | null>(null)
++
++  useEffect(() => {
++    applyPluginTheme(active?.theme ?? null)
++    return () => {
++      clearPluginTheme()
++    }
++  }, [active])
++
++  useEffect(() => {
++    const onFloat = (ev: Event) => {
++      const next = (ev as CustomEvent<FloatingPanel>).detail
++      if (!next) return
++      setFloating((cur) => (cur && cur.plugin === next.plugin && cur.panel === next.panel ? null : next))
++    }
++    window.addEventListener('oa:plugin-float', onFloat)
++    return () => window.removeEventListener('oa:plugin-float', onFloat)
++  }, [])
++
++  useEffect(() => {
++    if (!active?.theme?.shortcuts && !floating) return undefined
++    const onKeyDown = (event: KeyboardEvent) => {
++      if (event.key === 'Escape' && floating) {
++        setFloating(null)
++        return
++      }
++      if (!active?.theme?.shortcuts) return
++      const cmdId = matchPluginThemeShortcut(event, active)
++      if (!cmdId) return
++      event.preventDefault()
++      const state = useAgentStore.getState()
++      void runPluginCommand(active, cmdId, {
++        workspace: state._workspace,
++        sessionId: state.sessionId,
++      })
++    }
++    window.addEventListener('keydown', onKeyDown, true)
++    return () => window.removeEventListener('keydown', onKeyDown, true)
++  }, [active, floating])
++
++  if (!floating) return null
++
++  return (
++    <div
++      role="dialog"
++      aria-label={floating.title}
++      data-testid="plugin-floating-panel"
++      className="fixed top-12 right-3 z-50 flex h-[min(680px,calc(100dvh-72px))] w-[min(460px,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border border-(--color-border) bg-(--bg-card) shadow-2xl"
++    >
++      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-(--color-border-subtle) px-3">
++        <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-(--color-text)">
++          <PluginIcon name={floating.icon} className="size-3.5 shrink-0" />
++          <span className="truncate">{floating.title}</span>
++        </div>
++        <Button
++          type="button"
++          variant="quiet"
++          size="sm"
++          aria-label={`Close ${floating.title}`}
++          onClick={() => setFloating(null)}
++          className="size-6 p-0 text-(--color-text-muted) hover:text-(--color-text)"
++        >
++          <X className="size-3.5" aria-hidden="true" />
++        </Button>
++      </div>
++      <div className="min-h-0 flex-1">
++        <PluginPanelView plugin={floating.plugin} panel={floating.panel} title={floating.title} />
++      </div>
++    </div>
++  )
++}
+diff --git a/web/src/components/plugins/open-plugin-panel.ts b/web/src/components/plugins/open-plugin-panel.ts
+index baf8e6a..ce65488 100644
+--- a/web/src/components/plugins/open-plugin-panel.ts
++++ b/web/src/components/plugins/open-plugin-panel.ts
+@@ -1,8 +1,12 @@
+ import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
+ import { requestPluginPanel, type PluginPanelTabRequest } from '@/stores/usePluginPanelStore'
+ 
+-/** Show ``panel`` of ``plugin`` in the Review dock, opening the dock first. */
+-export function openPluginPanel(panel: Omit<PluginPanelTabRequest, 'key'>): void {
++/** Show ``panel`` of ``plugin`` in the Review dock, opening the dock first (or as a floating popover when ``floating``). */
++export function openPluginPanel(panel: Omit<PluginPanelTabRequest, 'key'>, floating = false): void {
++  if (floating) {
++    window.dispatchEvent(new CustomEvent('oa:plugin-float', { detail: panel }))
++    return
++  }
+   requestPluginPanel(panel)
+   dispatchAppEvent(APP_EVENTS.openReviewPanel)
+ }
+diff --git a/web/src/components/plugins/run-plugin-command.ts b/web/src/components/plugins/run-plugin-command.ts
+index 51bbc5b..c003a3b 100644
+--- a/web/src/components/plugins/run-plugin-command.ts
++++ b/web/src/components/plugins/run-plugin-command.ts
+@@ -31,6 +31,10 @@ export async function runPluginCommand(contribution: PluginContribution, command
+       // A plugin opens its own panels only.
+       const panel = contribution.panels.find((p) => p.id === action.panel)
+       if (!panel) continue
++      if (contribution.theme != null) {
++        openPluginPanel({ plugin: contribution.plugin, panel: panel.id, title: panel.title, icon: panel.icon, placement: panel.placement }, true)
++        continue
++      }
+       if (!context.workspace) {
+         toast({ tone: 'info', title: `Open a workspace to see ${panel.title}` })
+         continue
+diff --git a/web/src/components/settings/pages/settings.plugins.tsx b/web/src/components/settings/pages/settings.plugins.tsx
+index 967377f..9c08165 100644
+--- a/web/src/components/settings/pages/settings.plugins.tsx
++++ b/web/src/components/settings/pages/settings.plugins.tsx
+@@ -40,6 +40,7 @@ import { TERMS } from '@/components/ui/term'
+ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+ import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
+ import { PluginMarketplace } from '@/components/settings/PluginMarketplace'
++import { PluginThemeSync } from '@/components/plugins/PluginThemeSync'
+ import { PluginSettingsForm } from '@/components/settings/PluginSettingsForm'
+ import { PluginPanelView } from '@/components/plugins/PluginPanelView'
+ import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
+@@ -551,7 +552,7 @@ export function pluginNoticeToast(description: string): Omit<Toast, 'id'> {
+   }
+ }
+ 
+-export function PluginNotice(): null {
++export function PluginNotice() {
+   const supported = useServerCapability(CAPABILITY.plugins)
+   const { data } = usePluginsQuery(supported)
+   const push = useToastStore((s) => s.push)
+@@ -569,5 +570,5 @@ export function PluginNotice(): null {
+     push(pluginNoticeToast(notice.description), 12_000)
+   }, [supported, data, push])
+ 
+-  return null
++  return supported ? <PluginThemeSync /> : null
+ }
+diff --git a/web/src/hooks/use-global-event-stream.ts b/web/src/hooks/use-global-event-stream.ts
+index f647fa5..06310fa 100644
+--- a/web/src/hooks/use-global-event-stream.ts
++++ b/web/src/hooks/use-global-event-stream.ts
+@@ -464,7 +464,7 @@ async function handleEvent(
+     return true
+   }
+ 
+-  if (type === 'plugin_status_changed') {
++  if (type === 'plugin_status_changed' || type === 'plugin_theme_changed') {
+     if (typeof event.plugin !== 'string') return false
+     queryClient.invalidateQueries({ queryKey: queryKeys.pluginContributions() })
+     return true
+diff --git a/web/src/index.css b/web/src/index.css
+index a08d885..f2faaf9 100644
+--- a/web/src/index.css
++++ b/web/src/index.css
+@@ -5,6 +5,8 @@
+ @import "./assets/fonts/nerd-font-icons.css";
+ /* Motion and palette tokens, shared with the tray popup. */
+ @import "./styles/tokens.css";
++/* Declarative plugin theme & gradient wash layer (inert unless a plugin calls ui.setTheme). */
++@import "./styles/plugin-gradient.css";
+ 
+ /* ─────────────────────────────────────────────────────────────
+  * OpenAgentd — syntax highlighting (@tanstack/highlight)
+diff --git a/web/src/lib/plugin-theme.ts b/web/src/lib/plugin-theme.ts
+new file mode 100644
+index 0000000..3639e58
+--- /dev/null
++++ b/web/src/lib/plugin-theme.ts
+@@ -0,0 +1,504 @@
++/**
++ * Declarative, sandbox-safe host theme & 4-color gradient overlay runtime for
++ * OpenAgentd plugins (`ui.setTheme`).
++ *
++ * Security model: plugins send ONLY structured JSON (allowlisted OpenAgentd
++ * CSS custom property names with validated hex/rgb/rgba colors + numeric
++ * gradient stops/angles/breathe parameters). No raw CSS or scripts are ever
++ * injected into the host DOM.
++ */
++
++import type { PluginContribution, PluginThemeSpec } from '@/api/client'
++import { applyTheme, readStoredPreference, resolveTheme } from '@/lib/theme'
++
++type RgbTuple = [number, number, number]
++type ComponentKey = 'chat' | 'sidebar' | 'review' | 'terminal' | 'bars' | 'selection' | 'syntax'
++
++const COMPONENT_KEYS: readonly ComponentKey[] = [
++  'chat',
++  'sidebar',
++  'review',
++  'terminal',
++  'bars',
++  'selection',
++  'syntax',
++]
++
++const ALLOWED_TOKENS = new Set<string>([
++  '--bg-stage',
++  '--bg-page',
++  '--bg-sidebar',
++  '--bg-card',
++  '--bg-input',
++  '--bg-key',
++  '--bg-send',
++  '--color-surface',
++  '--color-surface-2',
++  '--color-border-subtle',
++  '--color-border',
++  '--color-border-strong',
++  '--color-text',
++  '--color-text-2',
++  '--color-text-muted',
++  '--color-text-subtle',
++  '--color-text-on-accent',
++  '--color-accent',
++  '--color-overlay',
++  '--color-fill-selected',
++  '--color-text-on-selected',
++  '--color-thumb',
++  '--color-thumb-edge',
++  '--color-fill-highlight',
++  '--color-text-on-highlight',
++  '--color-fill-key-hover',
++  '--color-fill-danger',
++  '--color-text-on-danger',
++  '--bg-tooltip',
++  '--color-tooltip-text',
++  '--color-tooltip-border',
++  '--accent-blue',
++  '--accent-green',
++  '--accent-green-soft',
++  '--accent-green-text',
++  '--accent-orange',
++  '--accent-orange-soft',
++  '--accent-orange-text',
++  '--accent-pink',
++  '--accent-purple',
++  '--accent-red',
++  '--color-syn-comment',
++  '--color-syn-keyword',
++  '--color-syn-function',
++  '--color-syn-string',
++  '--color-syn-number',
++  '--color-syn-type',
++  '--color-syn-operator',
++  '--focus-outline',
++  '--logo-signal',
++])
++
++const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
++const RGB_COLOR = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/
++const BACKDROP_ID = 'oa-plugin-aurora-backdrop'
++
++export function isSafeColor(value: unknown): value is string {
++  if (typeof value !== 'string') return false
++  const trimmed = value.trim()
++  return HEX_COLOR.test(trimmed) || RGB_COLOR.test(trimmed)
++}
++
++export function sanitizeTokens(raw: unknown): Record<string, string> {
++  const out: Record<string, string> = {}
++  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
++  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
++    if (ALLOWED_TOKENS.has(key) && isSafeColor(val)) {
++      out[key] = val.trim()
++    }
++  }
++  return out
++}
++
++function clampByte(n: unknown): number {
++  const num = Number(n)
++  if (!Number.isFinite(num)) return 0
++  return Math.max(0, Math.min(255, Math.round(num)))
++}
++
++function sanitizeStops(raw: unknown): [RgbTuple, RgbTuple, RgbTuple, RgbTuple] | null {
++  if (!Array.isArray(raw) || raw.length !== 4) return null
++  const out: RgbTuple[] = []
++  for (const item of raw) {
++    if (!Array.isArray(item) || item.length !== 3) return null
++    out.push([clampByte(item[0]), clampByte(item[1]), clampByte(item[2])])
++  }
++  return out as [RgbTuple, RgbTuple, RgbTuple, RgbTuple]
++}
++
++function rgba([r, g, b]: RgbTuple, alpha: number): string {
++  const clamped = Math.max(0.02, Math.min(0.78, alpha))
++  return `rgba(${r}, ${g}, ${b}, ${clamped.toFixed(2)})`
++}
++
++function rgbToHex([r, g, b]: RgbTuple): string {
++  return (
++    '#' +
++    [r, g, b]
++      .map((v) => clampByte(v).toString(16).padStart(2, '0'))
++      .join('')
++      .toUpperCase()
++  )
++}
++
++function rgbToHsl([r, g, b]: RgbTuple): [number, number, number] {
++  const rn = r / 255
++  const gn = g / 255
++  const bn = b / 255
++  const max = Math.max(rn, gn, bn)
++  const min = Math.min(rn, gn, bn)
++  const l = (max + min) / 2
++  if (max === min) return [0, 0, l * 100]
++  const d = max - min
++  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
++  let h = 0
++  if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0)
++  else if (max === gn) h = (bn - rn) / d + 2
++  else h = (rn - gn) / d + 4
++  return [h * 60, s * 100, l * 100]
++}
++
++function hslToRgb(h: number, s: number, l: number): RgbTuple {
++  const hue = ((h % 360) + 360) % 360
++  const sat = s / 100
++  const lit = l / 100
++  const k = (n: number) => (n + hue / 30) % 12
++  const a = sat * Math.min(lit, 1 - lit)
++  const f = (n: number) => lit - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))
++  return [Math.round(255 * f(0)), Math.round(255 * f(8)), Math.round(255 * f(4))]
++}
++
++function toReadableSyntaxRgb(rgb: RgbTuple, isDark: boolean): RgbTuple {
++  const [h, s, l] = rgbToHsl(rgb)
++  if (isDark) return hslToRgb(h, Math.max(86, Math.min(98, s + 14)), Math.max(74, Math.min(86, l + 8)))
++  return hslToRgb(h, Math.max(82, Math.min(96, s + 14)), Math.max(22, Math.min(35, l - 8)))
++}
++
++function lerpRgb(a: RgbTuple, b: RgbTuple, t: number): RgbTuple {
++  return [
++    Math.round(a[0] + (b[0] - a[0]) * t),
++    Math.round(a[1] + (b[1] - a[1]) * t),
++    Math.round(a[2] + (b[2] - a[2]) * t),
++  ]
++}
++
++function shiftStops(stops: [RgbTuple, RgbTuple, RgbTuple, RgbTuple], phase: number): [RgbTuple, RgbTuple, RgbTuple, RgbTuple] {
++  const shift = ((phase % 4) + 4) % 4
++  const idx = Math.floor(shift)
++  const frac = shift - idx
++  return [0, 1, 2, 3].map((i) => lerpRgb(stops[(i + idx) % 4], stops[(i + idx + 1) % 4], frac)) as [
++    RgbTuple,
++    RgbTuple,
++    RgbTuple,
++    RgbTuple,
++  ]
++}
++
++interface Coords {
++  p1x: number
++  p1y: number
++  p2x: number
++  p2y: number
++  p3x: number
++  p3y: number
++  p4x: number
++  p4y: number
++}
++
++function buildMeshCss(
++  stops: [RgbTuple, RgbTuple, RgbTuple, RgbTuple],
++  baseAngle: number,
++  k: number,
++  c: Coords,
++): string {
++  const [c1, c2, c3, c4] = stops
++  const base = `linear-gradient(${Math.round(baseAngle)}deg, ${rgba(c1, 0.14 * k)} 0%, ${rgba(c2, 0.11 * k)} 33%, ${rgba(c3, 0.11 * k)} 66%, ${rgba(c4, 0.16 * k)} 100%)`
++  return [
++    `radial-gradient(ellipse 75% 55% at ${c.p1x}% ${c.p1y}%, ${rgba(c1, 0.18 * k)} 0%, transparent 70%)`,
++    `radial-gradient(ellipse 65% 75% at ${c.p2x}% ${c.p2y}%, ${rgba(c2, 0.18 * k)} 0%, transparent 72%)`,
++    `radial-gradient(ellipse 75% 60% at ${c.p3x}% ${c.p3y}%, ${rgba(c3, 0.18 * k)} 0%, transparent 72%)`,
++    `radial-gradient(ellipse 70% 70% at ${c.p4x}% ${c.p4y}%, ${rgba(c4, 0.22 * k)} 0%, transparent 75%)`,
++    base,
++  ].join(', ')
++}
++
++function buildBarCss(stops: [RgbTuple, RgbTuple, RgbTuple, RgbTuple], angle: number, k: number): string {
++  const [c1, c2, c3, c4] = stops
++  return `linear-gradient(${Math.round(angle)}deg, ${rgba(c1, 0.2 * k)} 0%, ${rgba(c2, 0.15 * k)} 33%, ${rgba(c3, 0.15 * k)} 66%, ${rgba(c4, 0.22 * k)} 100%)`
++}
++
++function buildSideCss(stops: [RgbTuple, RgbTuple, RgbTuple, RgbTuple], angle: number, k: number): string {
++  const [c1, c2, c3, c4] = stops
++  return `linear-gradient(${Math.round(angle)}deg, ${rgba(c1, 0.16 * k)} 0%, ${rgba(c2, 0.13 * k)} 33%, ${rgba(c3, 0.13 * k)} 66%, ${rgba(c4, 0.16 * k)} 100%)`
++}
++
++function buildTerminalCss(stops: [RgbTuple, RgbTuple, RgbTuple, RgbTuple], angle: number, k: number): string {
++  const [c1, c2, c3, c4] = stops
++  return [
++    `radial-gradient(ellipse 65% 85% at 12% 20%, ${rgba(c1, 0.18 * k)} 0%, transparent 70%)`,
++    `radial-gradient(ellipse 60% 80% at 88% 80%, ${rgba(c2, 0.18 * k)} 0%, transparent 70%)`,
++    `radial-gradient(ellipse 55% 65% at 50% 50%, ${rgba(c3, 0.18 * k)} 0%, transparent 75%)`,
++    `linear-gradient(${Math.round(angle)}deg, ${rgba(c2, 0.07 * k)} 0%, ${rgba(c3, 0.13 * k)} 50%, ${rgba(c4, 0.18 * k)} 100%)`,
++  ].join(', ')
++}
++
++const APPLIED_VARS = new Set<string>()
++const GRADIENT_VARS = [
++  '--oa-g-workbench-mesh',
++  '--oa-g-chat-mesh',
++  '--oa-g-sidebar-mesh',
++  '--oa-g-sidebar-side',
++  '--oa-g-review-mesh',
++  '--oa-g-terminal-panel',
++  '--oa-g-bars-bar',
++  '--oa-g-sel-tint',
++]
++
++let breatheTimer: ReturnType<typeof setInterval> | null = null
++let breathePhase = 0
++let morphSource: [RgbTuple, RgbTuple, RgbTuple, RgbTuple] | null = null
++let morphTarget: [RgbTuple, RgbTuple, RgbTuple, RgbTuple] | null = null
++let morphProgress = 0
++let appearanceForced = false
++
++function setRootVar(root: HTMLElement, key: string, value: string): void {
++  root.style.setProperty(key, value)
++  APPLIED_VARS.add(key)
++}
++
++function ensureBackdrop(): HTMLElement {
++  let el = document.getElementById(BACKDROP_ID)
++  if (!el) {
++    el = document.createElement('div')
++    el.id = BACKDROP_ID
++    el.setAttribute('aria-hidden', 'true')
++    document.body.prepend(el)
++  }
++  return el
++}
++
++function removeBackdrop(): void {
++  document.getElementById(BACKDROP_ID)?.remove()
++}
++
++export function clearPluginTheme(): void {
++  if (breatheTimer !== null) {
++    clearInterval(breatheTimer)
++    breatheTimer = null
++  }
++  morphSource = null
++  morphTarget = null
++  morphProgress = 0
++
++  if (typeof document === 'undefined') return
++  const root = document.documentElement
++  for (const key of APPLIED_VARS) {
++    root.style.removeProperty(key)
++  }
++  APPLIED_VARS.clear()
++  for (const key of GRADIENT_VARS) {
++    root.style.removeProperty(key)
++  }
++  root.classList.remove('oa-plugin-gradient-active', 'oa-plugin-gradient-split', 'oa-plugin-no-selection', 'oa-plugin-no-bars')
++  for (const key of COMPONENT_KEYS) {
++    root.classList.remove(`oa-plugin-custom-${key}`)
++  }
++  removeBackdrop()
++
++  if (appearanceForced) {
++    appearanceForced = false
++    applyTheme(resolveTheme(readStoredPreference()))
++  }
++}
++
++function paintGradientFrame(
++  spec: NonNullable<PluginThemeSpec['gradient']>,
++  stops: [RgbTuple, RgbTuple, RgbTuple, RgbTuple],
++  angles: { base: number; bar: number; side: number; panel: number },
++  k: number,
++  coords: Coords,
++  baseTokens: Record<string, string>,
++): void {
++  const root = document.documentElement
++  const comps = spec.components ?? {}
++
++  const resolveCompStops = (key: ComponentKey): [RgbTuple, RgbTuple, RgbTuple, RgbTuple] | null => {
++    const c = comps[key]
++    if (c && c.enabled === false) return null
++    const custom = sanitizeStops(c?.customStops)
++    return custom ?? stops
++  }
++
++  const workbenchMesh = buildMeshCss(stops, angles.base, k, coords)
++  setRootVar(root, '--oa-g-workbench-mesh', workbenchMesh)
++
++  const chatStops = resolveCompStops('chat')
++  setRootVar(root, '--oa-g-chat-mesh', chatStops ? buildMeshCss(chatStops, angles.base, k, coords) : 'none')
++
++  const sidebarStops = resolveCompStops('sidebar')
++  setRootVar(root, '--oa-g-sidebar-mesh', sidebarStops ? buildMeshCss(sidebarStops, angles.base, k, coords) : 'none')
++  setRootVar(root, '--oa-g-sidebar-side', sidebarStops ? buildSideCss(sidebarStops, angles.side, k) : 'none')
++
++  const reviewStops = resolveCompStops('review')
++  setRootVar(root, '--oa-g-review-mesh', reviewStops ? buildMeshCss(reviewStops, angles.base, k, coords) : 'none')
++
++  const termStops = resolveCompStops('terminal')
++  setRootVar(root, '--oa-g-terminal-panel', termStops ? buildTerminalCss(termStops, angles.panel, k) : 'none')
++
++  const barStops = resolveCompStops('bars')
++  setRootVar(root, '--oa-g-bars-bar', barStops ? buildBarCss(barStops, angles.bar, k) : 'none')
++
++  const selStops = resolveCompStops('selection')
++  setRootVar(root, '--oa-g-sel-tint', selStops ? rgba(selStops[3], 0.28 * k) : 'transparent')
++
++  const synStops = resolveCompStops('syntax')
++  if (synStops && spec.syntaxMode === 'palette') {
++    const isDark = root.classList.contains('dark')
++    const synHex = synStops.map((s) => rgbToHex(toReadableSyntaxRgb(s, isDark)))
++    setRootVar(root, '--color-syn-keyword', synHex[0])
++    setRootVar(root, '--color-syn-type', synHex[1])
++    setRootVar(root, '--color-syn-string', synHex[2])
++    setRootVar(root, '--color-syn-function', synHex[3])
++    setRootVar(root, '--color-syn-number', synHex[0])
++    setRootVar(root, '--color-syn-operator', synHex[1])
++  } else {
++    for (const synKey of [
++      '--color-syn-keyword',
++      '--color-syn-type',
++      '--color-syn-string',
++      '--color-syn-function',
++      '--color-syn-number',
++      '--color-syn-operator',
++    ]) {
++      if (baseTokens[synKey]) setRootVar(root, synKey, baseTokens[synKey])
++      else root.style.removeProperty(synKey)
++    }
++  }
++}
++
++export function applyPluginTheme(spec: PluginThemeSpec | null): void {
++  clearPluginTheme()
++  if (!spec || typeof document === 'undefined') return
++
++  const root = document.documentElement
++
++  // 1. Optional appearance polarity override (e.g. selecting Glacier Dark built-in theme)
++  if (spec.appearance === 'light' || spec.appearance === 'dark') {
++    appearanceForced = true
++    applyTheme(spec.appearance)
++  }
++
++  // 2. Sanitized CSS custom property overrides
++  const safeTokens = sanitizeTokens(spec.tokens)
++  for (const [key, val] of Object.entries(safeTokens)) {
++    setRootVar(root, key, val)
++  }
++
++  // 3. Optional 4-color gradient mesh + Breathing Aurora
++  const grad = spec.gradient
++  const stops = grad && grad.enabled ? sanitizeStops(grad.stops) : null
++  if (!grad || !grad.enabled || !stops) return
++
++  ensureBackdrop()
++  root.classList.add('oa-plugin-gradient-active')
++  root.classList.toggle('oa-plugin-gradient-split', grad.seamless === false)
++
++  const comps = grad.components ?? {}
++  for (const key of COMPONENT_KEYS) {
++    const c = comps[key]
++    const isCustomized = Boolean(c && (c.enabled === false || sanitizeStops(c.customStops)))
++    root.classList.toggle(`oa-plugin-custom-${key}`, isCustomized)
++  }
++  root.classList.toggle('oa-plugin-no-selection', comps.selection?.enabled === false)
++  root.classList.toggle('oa-plugin-no-bars', comps.bars?.enabled === false)
++
++  const baseAngles = {
++    base: Number.isFinite(grad.angles?.base) ? grad.angles!.base : 135,
++    bar: Number.isFinite(grad.angles?.bar) ? grad.angles!.bar : 90,
++    side: Number.isFinite(grad.angles?.side) ? grad.angles!.side : 165,
++    panel: Number.isFinite(grad.angles?.panel) ? grad.angles!.panel : 105,
++  }
++  const baseK = Math.max(0.2, Math.min(3.0, Number(grad.intensity) || 1.0))
++  const defaultCoords: Coords = { p1x: 15, p1y: 15, p2x: 85, p2y: 25, p3x: 25, p3y: 85, p4x: 85, p4y: 85 }
++
++  paintGradientFrame(grad, stops, baseAngles, baseK, defaultCoords, safeTokens)
++
++  const breathe = grad.breathe
++  if (breathe?.enabled) {
++    const speedMult = Math.max(20, Math.min(300, Number(breathe.speedPct) || 100)) / 100
++    const morphPool = (breathe.morphPool ?? [])
++      .map((entry) => sanitizeStops(entry?.stops))
++      .filter((s): s is [RgbTuple, RgbTuple, RgbTuple, RgbTuple] => s !== null)
++
++    breatheTimer = setInterval(() => {
++      if (document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus())) return
++      breathePhase += 0.036 * speedMult
++
++      let currentStops = stops
++      if (breathe.morph && morphPool.length > 1) {
++        if (!morphSource || !morphTarget) {
++          morphSource = stops
++          morphTarget = morphPool[Math.floor(Math.random() * morphPool.length)]
++          morphProgress = 0
++        }
++        morphProgress += 0.0056 * speedMult
++        if (morphProgress >= 1) {
++          morphSource = morphTarget
++          morphTarget = morphPool[Math.floor(Math.random() * morphPool.length)]
++          morphProgress = 0
++          currentStops = morphSource
++        } else {
++          const smoothT = morphProgress * morphProgress * (3 - 2 * morphProgress)
++          currentStops = [0, 1, 2, 3].map((i) => lerpRgb(morphSource![i], morphTarget![i], smoothT)) as [
++            RgbTuple,
++            RgbTuple,
++            RgbTuple,
++            RgbTuple,
++          ]
++        }
++      }
++
++      const liveStops = breathe.shimmer ? shiftStops(currentStops, breathePhase * 0.16) : currentStops
++      const liveK = breathe.pulse
++        ? Math.max(0.15, Math.min(3.4, baseK * (1 + Math.sin(breathePhase * 0.78) * 0.24)))
++        : baseK
++      const coords: Coords = breathe.wave
++        ? {
++            p1x: Math.round(15 + Math.sin(breathePhase * 0.9) * 14),
++            p1y: Math.round(15 + Math.sin(breathePhase * 0.75) * 13),
++            p2x: Math.round(85 - Math.sin(breathePhase * 0.85) * 14),
++            p2y: Math.round(25 + Math.sin(breathePhase * 1.05) * 14),
++            p3x: Math.round(25 + Math.sin(breathePhase * 0.7) * 14),
++            p3y: Math.round(85 - Math.sin(breathePhase * 0.8) * 13),
++            p4x: Math.round(85 - Math.sin(breathePhase * 0.65) * 14),
++            p4y: Math.round(85 - Math.sin(breathePhase * 0.95) * 13),
++          }
++        : defaultCoords
++      const liveAngles = breathe.wave
++        ? {
++            base: baseAngles.base + Math.sin(breathePhase * 0.65) * 32,
++            bar: baseAngles.bar + Math.sin(breathePhase * 0.8) * 24,
++            side: baseAngles.side + Math.sin(breathePhase * 0.55) * 28,
++            panel: baseAngles.panel + Math.sin(breathePhase * 0.7) * 28,
++          }
++        : baseAngles
++
++      paintGradientFrame(grad, liveStops, liveAngles, liveK, coords, safeTokens)
++    }, 100)
++  }
++}
++
++/** Match an Alt+Shift+<Key> keyboard event against a plugin theme's declared shortcut map. */
++export function matchPluginThemeShortcut(
++  event: KeyboardEvent,
++  contribution: PluginContribution,
++): string | null {
++  const shortcuts = contribution.theme?.shortcuts
++  if (!shortcuts || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return null
++  const target = event.target as HTMLElement | null
++  if (target?.closest?.('.xterm')) return null
++
++  const candidates: string[] = []
++  if (event.code.startsWith('Key') && event.code.length === 4) {
++    candidates.push(`Alt+Shift+${event.code.slice(3)}`)
++  } else if (event.code.startsWith('Digit') && event.code.length === 6) {
++    candidates.push(`Alt+Shift+${event.code.slice(5)}`)
++  } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
++    candidates.push(`Alt+Shift+${event.key}`)
++  }
++  for (const combo of candidates) {
++    const cmdId = shortcuts[combo]
++    if (typeof cmdId === 'string' && contribution.commands.some((c) => c.id === cmdId)) {
++      return cmdId
++    }
++  }
++  return null
++}
+diff --git a/web/src/routes/__root.tsx b/web/src/routes/__root.tsx
+index be693f7..6d3f63d 100644
+--- a/web/src/routes/__root.tsx
++++ b/web/src/routes/__root.tsx
+@@ -56,8 +56,7 @@ const KeyboardShortcutsSheet = lazySurface(() => import('@/components/KeyboardSh
+ // Only v3 backends can answer the plugin status request the notice makes.
+ function PluginNoticeGate() {
+   const supported = useServerCapability(CAPABILITY.plugins)
+-  // A notice, not a screen: it can wait for the idle prefetch.
+-  const mounted = useSurfaceMounted(false)
++  const mounted = useSurfaceMounted(supported)
+   if (!supported || !mounted) return null
+   return <PluginNotice />
+ }
+diff --git a/web/src/styles/plugin-gradient.css b/web/src/styles/plugin-gradient.css
+new file mode 100644
+index 0000000..4c3d894
+--- /dev/null
++++ b/web/src/styles/plugin-gradient.css
+@@ -0,0 +1,149 @@
++/* ─────────────────────────────────────────────────────────────────────────────
++ * OpenAgentd Plugin Theme & 4-Color Gradient Mesh Layer
++ *
++ * Strictly inert unless a running plugin pushes a declarative theme via
++ * `ui.setTheme(...)` (which toggles `html.oa-plugin-gradient-active`).
++ * ───────────────────────────────────────────────────────────────────────────── */
++
++#oa-plugin-aurora-backdrop {
++  position: fixed;
++  inset: 0;
++  pointer-events: none;
++  z-index: 0;
++  contain: strict;
++  background-image: var(--oa-g-workbench-mesh, none);
++  transition: opacity 180ms ease;
++}
++
++/* Base canvas behind the backdrop */
++html.oa-plugin-gradient-active,
++html.oa-plugin-gradient-active body {
++  background-color: var(--bg-page) !important;
++}
++
++/* Keep the app shell above the fixed backdrop while making layout wrappers transparent */
++html.oa-plugin-gradient-active #root,
++html.oa-plugin-gradient-active [data-chat-shell],
++html.oa-plugin-gradient-active .mobile-safe-shell,
++html.oa-plugin-gradient-active [data-stage] {
++  position: relative;
++  z-index: 1;
++  background-color: transparent !important;
++  background-image: none !important;
++}
++
++/* Unified Seamless Mode: panels stay gently translucent so #oa-plugin-aurora-backdrop shines across the whole window */
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-chat) main,
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-chat) section[data-stage-panel],
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-chat) [data-phone-dashboard] {
++  background-color: color-mix(in srgb, var(--bg-page) 22%, transparent) !important;
++  background-image: none !important;
++}
++
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-sidebar) [data-sidebar-panel] {
++  background-color: color-mix(in srgb, var(--bg-sidebar) 26%, transparent) !important;
++  background-image: none !important;
++}
++
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-review) [data-review-dock] {
++  background-color: color-mix(in srgb, var(--bg-page) 28%, transparent) !important;
++  background-image: none !important;
++}
++
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-bars) .mobile-safe-header {
++  background-color: transparent !important;
++}
++
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-terminal) .xterm,
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-terminal) .xterm-viewport {
++  background-color: transparent !important;
++}
++
++/* Soft translucent cards & composer pill so text stays crisp while the aurora gleams behind */
++html.oa-plugin-gradient-active .oa-composer-pill {
++  background-color: color-mix(in srgb, var(--bg-card) 72%, transparent) !important;
++}
++
++html.oa-plugin-gradient-active [data-workspace-card],
++html.oa-plugin-gradient-active [data-sessions-dashboard],
++html.oa-plugin-gradient-active [data-dashboard-repository] {
++  background-color: color-mix(in srgb, var(--bg-card) 62%, transparent) !important;
++}
++
++/* Per-Component Custom / Off Overrides in Seamless Mode */
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-chat main,
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-chat section[data-stage-panel] {
++  background-color: var(--bg-page) !important;
++  background-image: var(--oa-g-chat-mesh, none) !important;
++}
++
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-sidebar [data-sidebar-panel] {
++  background-color: var(--bg-sidebar) !important;
++  background-image: var(--oa-g-sidebar-mesh, none) !important;
++}
++
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-review [data-review-dock] {
++  background-color: var(--bg-page) !important;
++  background-image: var(--oa-g-review-mesh, none) !important;
++}
++
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-terminal .xterm,
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-terminal .xterm-viewport {
++  background-color: var(--bg-page) !important;
++  background-image: var(--oa-g-terminal-panel, none) !important;
++}
++
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-bars .mobile-safe-header,
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-bars [data-sidebar-header],
++html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-bars [data-sidebar-foot] {
++  background-color: var(--bg-page) !important;
++  background-image: var(--oa-g-bars-bar, none) !important;
++}
++
++/* Split / Per-Panel Mode */
++html.oa-plugin-gradient-active.oa-plugin-gradient-split main,
++html.oa-plugin-gradient-active.oa-plugin-gradient-split section[data-stage-panel] {
++  background-color: var(--bg-page) !important;
++  background-image: var(--oa-g-chat-mesh, none) !important;
++}
++
++html.oa-plugin-gradient-active.oa-plugin-gradient-split [data-sidebar-panel] {
++  background-color: var(--bg-sidebar) !important;
++  background-image: var(--oa-g-sidebar-side, none) !important;
++}
++
++html.oa-plugin-gradient-active.oa-plugin-gradient-split [data-review-dock] {
++  background-color: var(--bg-page) !important;
++  background-image: var(--oa-g-review-mesh, none) !important;
++}
++
++html.oa-plugin-gradient-active.oa-plugin-gradient-split .xterm,
++html.oa-plugin-gradient-active.oa-plugin-gradient-split .xterm-viewport {
++  background-color: var(--bg-page) !important;
++  background-image: var(--oa-g-terminal-panel, none) !important;
++}
++
++html.oa-plugin-gradient-active.oa-plugin-gradient-split .mobile-safe-header,
++html.oa-plugin-gradient-active.oa-plugin-gradient-split [data-sidebar-header],
++html.oa-plugin-gradient-active.oa-plugin-gradient-split [data-sidebar-foot] {
++  background-color: var(--bg-page) !important;
++  background-image: var(--oa-g-bars-bar, none) !important;
++}
++
++/* Translucent Gradient Text Selection */
++html.oa-plugin-gradient-active:not(.oa-plugin-no-selection) ::selection {
++  background-color: var(--oa-g-sel-tint, rgba(66, 133, 244, 0.28));
++}
++
++/* Accent 4-color ribbon on plugin status chips container */
++html.oa-plugin-gradient-active:not(.oa-plugin-no-bars) [data-testid="plugin-status-chips"] {
++  background-image: var(--oa-g-bars-bar, none);
++  border-radius: 999px;
++  padding: 1px 4px;
++}
++
++@media (prefers-reduced-motion: reduce) {
++  #oa-plugin-aurora-backdrop {
++    transition: none;
++  }
++}

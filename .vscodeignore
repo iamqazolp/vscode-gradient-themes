@@ -14,3 +14,4 @@ COLOR_GUIDE.md
 media/screenshots/**
 media/icon-animated.gif
 node_modules/**
+openagentd/**

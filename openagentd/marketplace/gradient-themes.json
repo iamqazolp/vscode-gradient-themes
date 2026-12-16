@@ -1,0 +1,13 @@
+{
+  "id": "gradient-themes",
+  "name": "Gradient Themes",
+  "description": "Soft gradients for OpenAgentd — 12 built-in themes, 30 curated 4-color palettes, live Gradient Studio, Breathing Aurora animations, per-panel controls, and gradient code syntax.",
+  "category": "appearance",
+  "author": "iamqazolp",
+  "homepage": "https://github.com/iamqazolp/vscode-gradient-themes/tree/main/openagentd/plugin",
+  "source": "https://github.com/iamqazolp/vscode-gradient-themes.git",
+  "path": "openagentd/plugin",
+  "rev": "b676a5e4d8b8c2da21ed427fa852ad5a496150b1",
+  "sha256": "01bb21753371dc9165292a55716ffd87b86306a3eee373c43fb87a00f6d30d5d",
+  "min_app": "4.0.0"
+}

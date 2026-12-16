@@ -1,0 +1,144 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "gradient-themes",
+  "version": "1.0.0",
+  "description": "Soft gradients for OpenAgentd — 12 built-in themes, 30 curated 4-color palettes, live Gradient Studio, Breathing Aurora animations, per-panel controls, and gradient code syntax.",
+  "author": {
+    "name": "iamqazolp",
+    "url": "https://github.com/iamqazolp"
+  },
+  "homepage": "https://github.com/iamqazolp/vscode-gradient-themes",
+  "repository": "https://github.com/iamqazolp/vscode-gradient-themes.git",
+  "license": "MIT",
+  "keywords": [
+    "gradient",
+    "themes",
+    "rainbow",
+    "aurora",
+    "studio",
+    "pastel",
+    "randomizer",
+    "appearance"
+  ],
+  "extensions": {
+    "dev.openagentd": {
+      "api": 2,
+      "permissions": {},
+      "contributes": {
+        "statusItems": [
+          {
+            "id": "roll",
+            "title": "Roll",
+            "icon": "sparkles",
+            "command": "roll-palette"
+          },
+          {
+            "id": "breathe",
+            "title": "Breathe",
+            "icon": "layers",
+            "command": "toggle-breathe"
+          },
+          {
+            "id": "studio",
+            "title": "Studio",
+            "icon": "settings",
+            "panel": "studio"
+          }
+        ],
+        "panels": [
+          {
+            "id": "studio",
+            "title": "Gradient Studio",
+            "icon": "sparkles",
+            "entry": "panels/studio.html",
+            "placement": "dock"
+          },
+          {
+            "id": "studio-page",
+            "title": "Gradient Studio (Full)",
+            "icon": "layers",
+            "entry": "panels/studio.html",
+            "placement": "page"
+          }
+        ],
+        "settings": {
+          "entry": "panels/studio.html"
+        },
+        "commands": [
+          {
+            "id": "open-studio",
+            "title": "Gradient Themes: Open Gradient Studio",
+            "keywords": ["gradient", "studio", "theme", "colors", "palette"],
+            "run": "openStudio"
+          },
+          {
+            "id": "roll-palette",
+            "title": "Gradient Themes: Roll Random Palette",
+            "keywords": ["gradient", "random", "roll", "dice", "palette"],
+            "run": "rollPalette"
+          },
+          {
+            "id": "undo-palette",
+            "title": "Gradient Themes: Previous Palette (Undo)",
+            "keywords": ["gradient", "undo", "previous", "back"],
+            "run": "undoPalette"
+          },
+          {
+            "id": "roll-theme",
+            "title": "Gradient Themes: Pick a Random Built-in Theme",
+            "keywords": ["gradient", "theme", "random", "builtin"],
+            "run": "rollTheme"
+          },
+          {
+            "id": "toggle-breathe",
+            "title": "Gradient Themes: Toggle Breathing Aurora",
+            "keywords": ["gradient", "breathe", "animate", "aurora", "motion"],
+            "run": "toggleBreathe"
+          },
+          {
+            "id": "toggle-seamless",
+            "title": "Gradient Themes: Toggle Seamless / Per-Panel Mode",
+            "keywords": ["gradient", "seamless", "split", "panel"],
+            "run": "toggleSeamless"
+          },
+          {
+            "id": "toggle-syntax",
+            "title": "Gradient Themes: Toggle Code Syntax Mode",
+            "keywords": ["gradient", "syntax", "code", "colors"],
+            "run": "toggleSyntax"
+          },
+          {
+            "id": "rotate-corners",
+            "title": "Gradient Themes: Swap Corner Colors",
+            "keywords": ["gradient", "rotate", "swap", "corners"],
+            "run": "rotateCorners"
+          },
+          {
+            "id": "toggle-overlay",
+            "title": "Gradient Themes: Toggle Gradient Overlay On / Off",
+            "keywords": ["gradient", "overlay", "off", "native", "toggle"],
+            "run": "toggleOverlay"
+          },
+          {
+            "id": "intensity-up",
+            "title": "Gradient Themes: Increase Brightness / Strength (+15%)",
+            "keywords": ["gradient", "intensity", "brighter", "stronger"],
+            "run": "intensityUp"
+          },
+          {
+            "id": "intensity-down",
+            "title": "Gradient Themes: Decrease Brightness / Strength (-15%)",
+            "keywords": ["gradient", "intensity", "softer", "dimmer"],
+            "run": "intensityDown"
+          },
+          {
+            "id": "reset-classic",
+            "title": "Gradient Themes: Reset to Gradient Classic",
+            "keywords": ["gradient", "reset", "classic", "default"],
+            "run": "resetClassic"
+          }
+        ]
+      }
+    }
+  }
+}

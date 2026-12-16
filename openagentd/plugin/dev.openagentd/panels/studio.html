@@ -1,0 +1,1351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gradient Studio — OpenAgentd</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #fbf9f5;
+      --bg-sub: #f3efe7;
+      --card: #fffefb;
+      --border: #dcd4c6;
+      --border-soft: #e9e3d9;
+      --text: #1c1712;
+      --text-2: #52473c;
+      --muted: #75685a;
+      --accent: #2563eb;
+      --accent-fg: #ffffff;
+      --pill-bg: rgba(28, 23, 18, 0.055);
+      --pill-hover: rgba(28, 23, 18, 0.1);
+      --ok: #16a34a;
+      --warn: #d97706;
+      --radius: 10px;
+      --radius-sm: 7px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #15110d;
+      --bg-sub: #1b1611;
+      --card: #1f1a14;
+      --border: #3a2f23;
+      --border-soft: #2c231a;
+      --text: #f5ebd8;
+      --text-2: #d3c5ad;
+      --muted: #af9f85;
+      --accent: #60a5fa;
+      --accent-fg: #0b0f17;
+      --pill-bg: rgba(245, 235, 216, 0.07);
+      --pill-hover: rgba(245, 235, 216, 0.13);
+      --ok: #4ade80;
+      --warn: #fbbf24;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.45 var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .brand-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #ea4335, #fbbc04, #34a853, #4285f4);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.28);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font: inherit;
+      color: var(--text);
+      background: var(--pill-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+    }
+    button:hover:not(:disabled) {
+      background: var(--pill-hover);
+      border-color: var(--border);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: transparent;
+    }
+    button.primary:hover:not(:disabled) { opacity: 0.9; background: var(--accent); }
+    button.active {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+    }
+    button.ok-active {
+      border-color: var(--ok);
+      background: color-mix(in srgb, var(--ok) 15%, transparent);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    button.ok-active .status-dot { background: var(--ok); }
+
+    /* Host capability notice */
+    .notice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-sub);
+      font-size: 11.5px;
+      color: var(--text-2);
+    }
+    .notice.live {
+      border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      white-space: nowrap;
+    }
+    .badge.live { color: var(--ok); }
+    .badge.preview { color: var(--warn); }
+
+    /* Live Interactive Mini Workspace Preview */
+    .preview-card {
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+      isolation: isolate;
+      transition: background-color 180ms ease;
+    }
+    .preview-mesh {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .preview-shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 116px 1fr;
+      grid-template-rows: 26px 1fr 24px;
+      min-height: 152px;
+      font-size: 11px;
+    }
+    @media (max-width: 460px) {
+      .preview-shell { grid-template-columns: 84px 1fr; }
+    }
+    .pv-bar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      border-bottom: 1px solid var(--pv-border, rgba(128,128,128,0.18));
+      font-size: 10.5px;
+    }
+    .pv-dots { display: flex; gap: 5px; }
+    .pv-dots span { width: 8px; height: 8px; border-radius: 50%; opacity: 0.72; }
+    .pv-sidebar {
+      padding: 8px;
+      border-right: 1px solid var(--pv-border, rgba(128,128,128,0.18));
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .pv-item {
+      padding: 3px 6px;
+      border-radius: 5px;
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pv-main {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .pv-code {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      line-height: 1.5;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--pv-border, rgba(128,128,128,0.2));
+      overflow: hidden;
+    }
+    .pv-sel {
+      border-radius: 3px;
+      padding: 0 3px;
+    }
+    .pv-status {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      border-top: 1px solid var(--pv-border, rgba(128,128,128,0.18));
+      font-size: 10px;
+    }
+
+    /* Controls Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+    .slider-row label {
+      font-size: 11.5px;
+      color: var(--text-2);
+      min-width: 72px;
+      font-weight: 500;
+    }
+    .slider-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .slider-val {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      min-width: 42px;
+      text-align: right;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--border-soft);
+      padding-bottom: 6px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      background: transparent;
+      border-color: transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+    }
+    .tab-btn.active {
+      color: var(--text);
+      background: var(--pill-bg);
+      border-color: var(--border-soft);
+    }
+
+    /* Palette Grid */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    input[type="text"], input[type="search"] {
+      font: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 8px;
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="search"]:focus {
+      border-color: var(--accent);
+    }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+      gap: 7px;
+    }
+    .palette-item {
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 120ms ease, transform 120ms ease;
+    }
+    .palette-item:hover { border-color: var(--border); }
+    .palette-item.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+    .swatch {
+      height: 24px;
+      border-radius: 5px;
+      border: 1px solid rgba(128,128,128,0.16);
+    }
+    .palette-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .palette-name {
+      font-size: 11.5px;
+      font-weight: 550;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-icon-btn {
+      padding: 2px 4px;
+      border: none;
+      background: transparent;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .mini-icon-btn:hover { color: var(--text); background: var(--pill-bg); }
+    .mini-icon-btn.fav { color: #eab308; }
+
+    /* Custom 4-Stop Builder */
+    .builder {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .stop-pickers {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .stop-box {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 4px 6px;
+    }
+    .stop-box input[type="color"] {
+      width: 22px;
+      height: 22px;
+      border: none;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .stop-box span {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--text-2);
+    }
+
+    /* Built-in Themes Grid */
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 8px;
+    }
+    .theme-card {
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .theme-card:hover { border-color: var(--border); }
+    .theme-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+    .theme-bars {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      height: 18px;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(128,128,128,0.18);
+    }
+    .theme-title { font-size: 12px; font-weight: 600; }
+    .theme-desc { font-size: 11px; color: var(--muted); }
+
+    /* Components List */
+    .comp-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .comp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--bg);
+      flex-wrap: wrap;
+    }
+    .comp-info { display: flex; flex-direction: column; min-width: 140px; }
+    .comp-name { font-size: 12px; font-weight: 600; }
+    .comp-tip { font-size: 11px; color: var(--muted); }
+    .comp-swatch {
+      width: 56px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid rgba(128,128,128,0.2);
+    }
+
+    /* Export & Shortcuts */
+    .shortcut-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .shortcut-table td {
+      padding: 5px 6px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    kbd {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    pre.css-box {
+      margin: 0;
+      padding: 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--bg);
+      font-family: var(--mono);
+      font-size: 11px;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      background: var(--text);
+      color: var(--bg);
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 550;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 150ms ease, transform 150ms ease;
+      z-index: 99;
+    }
+    .toast.show { opacity: 0.94; transform: translateY(0); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Header & Quick Actions -->
+    <div class="header">
+      <div class="brand">
+        <div class="brand-dot" id="brandDot"></div>
+        <div>
+          <h1>Gradient Studio</h1>
+          <div class="brand-sub" id="subtitle">Loading state…</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btnRoll" class="primary" title="Roll a random 4-color palette (Alt+Shift+G)">↻ Roll</button>
+        <button id="btnUndo" title="Previous palette (Alt+Shift+Z)">↶ Undo</button>
+        <button id="btnRotate" title="Swap corner colors (Alt+Shift+R)">⟳ Swap</button>
+        <button id="btnBreathe" title="Toggle Breathing Aurora (Alt+Shift+B)">
+          <span class="status-dot"></span> Breathe
+        </button>
+        <button id="btnOverlay" title="Toggle Gradient Overlay On / Off (Alt+Shift+0)">Overlay: On</button>
+      </div>
+    </div>
+
+    <!-- Host Live Theme Status -->
+    <div class="notice" id="hostNotice">
+      <span id="hostNoticeText">Checking OpenAgentd live theme bridge…</span>
+      <span class="badge" id="hostBadge">…</span>
+    </div>
+
+    <!-- Live Interactive OpenAgentd Mini Preview -->
+    <div class="preview-card" id="previewCard">
+      <div class="preview-mesh" id="previewMesh"></div>
+      <div class="preview-shell" id="previewShell">
+        <div class="pv-bar" id="pvBar">
+          <div class="pv-dots">
+            <span style="background:#ef4444"></span>
+            <span style="background:#f59e0b"></span>
+            <span style="background:#22c55e"></span>
+          </div>
+          <span id="pvTitle">OpenAgentd · Gradient Classic</span>
+          <span id="pvModeTag">Seamless</span>
+        </div>
+        <div class="pv-sidebar" id="pvSidebar">
+          <div class="pv-item" id="pvNav1">● Sessions</div>
+          <div class="pv-item" id="pvNav2">  gradient-themes</div>
+          <div class="pv-item" id="pvNav3">  review-dock</div>
+        </div>
+        <div class="pv-main" id="pvMain">
+          <div id="pvMsg">Soft 4-color aurora wash draped over your OpenAgentd workspace.</div>
+          <div class="pv-code" id="pvCode">
+            <span id="synKw">export const</span> <span id="synFn">aurora</span> = (<span id="synTy">stops</span>) <span id="synOp">=&gt;</span> <span class="pv-sel" id="pvSel"><span id="synStr">"soft wash"</span></span> <span id="synCom">// 10 FPS</span>
+          </div>
+        </div>
+        <div class="pv-status" id="pvStatus">
+          <span id="pvStatusLeft">↻ Gradient Classic</span>
+          <span id="pvStatusRight">Breathe: Off · 100%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Master Intensity, Layout & Breathing Controls -->
+    <div class="card">
+      <div class="slider-row">
+        <label for="intensitySlider">Intensity</label>
+        <input id="intensitySlider" type="range" min="20" max="300" step="5" value="100" />
+        <span class="slider-val" id="intensityVal">100%</span>
+      </div>
+
+      <div class="row">
+        <div class="chip-group">
+          <button id="btnSeamless" title="One unified wash across all panels vs split per-panel gradients">Seamless</button>
+          <button id="btnSyntax" title="Switch code syntax between theme semantic and active palette">Syntax: Semantic</button>
+          <button id="btnFavOnly" title="Only roll from starred favorite palettes">★ Favs Only</button>
+          <button id="btnStartup" title="Roll a fresh palette automatically when OpenAgentd starts">Auto Startup</button>
+        </div>
+        <div class="chip-group">
+          <button id="btnResetClassic" title="Reset palette to Gradient Classic">Reset Classic</button>
+        </div>
+      </div>
+
+      <!-- Breathing Aurora Sub-Controls -->
+      <div class="row" style="padding-top:6px;border-top:1px solid var(--border-soft);">
+        <div class="chip-group">
+          <button id="btnWave" title="Drift 4 radial focal points & angles">Full Wave</button>
+          <button id="btnPulse" title="Gentle inhale/exhale opacity modulation">Pulse</button>
+          <button id="btnShimmer" title="Smooth circular color stop flow">Shimmer</button>
+          <button id="btnMorph" title="Smoothly crossfade between palettes">Auto-Morph</button>
+        </div>
+        <div class="slider-row" style="width:auto;min-width:190px;flex:1;">
+          <label for="speedSlider" style="min-width:44px;">Speed</label>
+          <input id="speedSlider" type="range" min="20" max="300" step="5" value="100" />
+          <span class="slider-val" id="speedVal">100%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="palettes">Palettes (30+)</button>
+      <button class="tab-btn" data-tab="themes">Built-in Themes (12)</button>
+      <button class="tab-btn" data-tab="components">Per-Panel (7)</button>
+      <button class="tab-btn" data-tab="export">Export &amp; Shortcuts</button>
+    </div>
+
+    <!-- TAB 1: Palettes & Custom Builder -->
+    <section class="card" id="tab-palettes">
+      <div class="toolbar">
+        <div class="chip-group" id="catFilters">
+          <button class="active" data-cat="all">All</button>
+          <button data-cat="curated">Curated</button>
+          <button data-cat="pure">Pure</button>
+          <button data-cat="favorites">★ Favorites</button>
+          <button data-cat="custom">Custom</button>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="paletteSearch" type="search" placeholder="Filter palettes…" style="width:150px;" />
+          <button id="btnTargetComp" title="Apply clicked palette to All or a specific component">Target: All</button>
+        </div>
+      </div>
+
+      <div class="palette-grid" id="paletteGrid"></div>
+
+      <div class="row" id="restoreRow" style="display:none;">
+        <span style="font-size:11.5px;color:var(--muted);" id="removedCountText"></span>
+        <button id="btnRestoreRemoved">Restore Hidden Palettes</button>
+      </div>
+
+      <!-- Custom 4-Stop Palette Builder -->
+      <div class="builder">
+        <div class="row">
+          <strong style="font-size:12px;">Custom 4-Color Builder</strong>
+          <div class="chip-group">
+            <button id="btnRollProcedural">Procedural Roll</button>
+            <button id="btnSaveCustom" class="primary">Save Palette</button>
+          </div>
+        </div>
+        <div class="stop-pickers">
+          <label class="stop-box"><input type="color" id="pick0" value="#EA4335" /><span id="hex0">#EA4335</span></label>
+          <label class="stop-box"><input type="color" id="pick1" value="#FBBC04" /><span id="hex1">#FBBC04</span></label>
+          <label class="stop-box"><input type="color" id="pick2" value="#34A853" /><span id="hex2">#34A853</span></label>
+          <label class="stop-box"><input type="color" id="pick3" value="#4285F4" /><span id="hex3">#4285F4</span></label>
+        </div>
+        <div class="row">
+          <input id="customNameInput" type="text" placeholder="Custom palette name (e.g. Midnight Mint)" style="flex:1;min-width:140px;" />
+          <input id="hexPasteInput" type="text" placeholder="Paste 4 hexes: #EA4335 #FBBC04 #34A853 #4285F4" style="flex:1.4;min-width:190px;" />
+          <button id="btnApplyHexes">Apply Hexes</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 12 Built-in Themes -->
+    <section class="card hidden" id="tab-themes">
+      <div class="row">
+        <div>
+          <strong style="font-size:12.5px;">Built-in Gradient Themes</strong>
+          <div style="font-size:11px;color:var(--muted);">Pick any of the 12 built-in themes or keep Native OpenAgentd Paper underneath.</div>
+        </div>
+        <button id="btnRandomTheme">🎲 Random Theme</button>
+      </div>
+      <div class="theme-grid" id="themeGrid"></div>
+    </section>
+
+    <!-- TAB 3: Per-Component Controls -->
+    <section class="card hidden" id="tab-components">
+      <div class="row">
+        <div>
+          <strong style="font-size:12.5px;">Per-Panel Controls (7 Components)</strong>
+          <div style="font-size:11px;color:var(--muted);">Toggle individual panels or assign each surface its own 4-color wash.</div>
+        </div>
+        <button id="btnResetComponents">Reset All Components</button>
+      </div>
+      <div class="comp-list" id="compList"></div>
+    </section>
+
+    <!-- TAB 4: Export CSS & Shortcuts -->
+    <section class="card hidden" id="tab-export">
+      <div class="row">
+        <strong style="font-size:12.5px;">Keyboard Shortcuts</strong>
+      </div>
+      <table class="shortcut-table" id="shortcutTable"></table>
+
+      <div class="row" style="margin-top:6px;">
+        <strong style="font-size:12.5px;">Standalone OpenAgentd CSS Export</strong>
+        <div class="chip-group">
+          <button id="btnRefreshCss">Refresh</button>
+          <button id="btnCopyCss" class="primary">Copy CSS</button>
+        </div>
+      </div>
+      <pre class="css-box" id="cssExportBox">Click Refresh to generate CSS…</pre>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      let nextId = 1;
+      const pending = new Map();
+      let snapshot = null;
+      let activeTab = "palettes";
+      let activeCategory = "all";
+      let targetComponent = "all";
+      let previewPhase = 0;
+      let previewTimer = null;
+
+      function rpc(method, params) {
+        const id = nextId++;
+        parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+        return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+      }
+
+      async function callTool(name, args) {
+        const res = await rpc("tools/call", { name, arguments: args || {} });
+        if (res && res.isError) {
+          const msg = (res.content || []).map((b) => b.text || "").join("\n") || "Tool failed";
+          throw new Error(msg);
+        }
+        const text = (res && res.content ? res.content : []).map((b) => b.text || "").join("\n");
+        return text;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 1800);
+      }
+
+      function applyHostPolarity(theme) {
+        document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
+      }
+
+      window.addEventListener("message", (event) => {
+        const m = event.data;
+        if (!m || typeof m !== "object") return;
+        if (m.type === "openagentd:plugin-event" && m.event === "state" && m.payload) {
+          snapshot = m.payload;
+          render();
+          return;
+        }
+        if (m.jsonrpc === "2.0" && m.method === "ui/notifications/host-context-changed") {
+          if (m.params && (m.params.theme === "dark" || m.params.theme === "light")) {
+            applyHostPolarity(m.params.theme);
+          }
+          return;
+        }
+        if (m.jsonrpc === "2.0" && pending.has(m.id)) {
+          const { resolve, reject } = pending.get(m.id);
+          pending.delete(m.id);
+          m.error ? reject(new Error(m.error.message || "RPC error")) : resolve(m.result);
+        }
+      });
+
+      function rgbToHex(rgb) {
+        return "#" + rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("").toUpperCase();
+      }
+      function hexToRgb(hex) {
+        const c = String(hex || "").replace(/^#/, "").trim();
+        if (c.length !== 6) return [66, 133, 244];
+        return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
+      }
+      function rgba(rgb, a) {
+        return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.max(0.02, Math.min(0.78, a)).toFixed(2)})`;
+      }
+      function swatchCss(stops) {
+        return `linear-gradient(90deg, ${stops.map(rgbToHex).join(", ")})`;
+      }
+      function lerpRgb(a, b, t) {
+        return [
+          Math.round(a[0] + (b[0] - a[0]) * t),
+          Math.round(a[1] + (b[1] - a[1]) * t),
+          Math.round(a[2] + (b[2] - a[2]) * t),
+        ];
+      }
+      function shiftStops(stops, phase) {
+        const shift = ((phase % 4) + 4) % 4;
+        const idx = Math.floor(shift);
+        const frac = shift - idx;
+        return [0, 1, 2, 3].map((i) => lerpRgb(stops[(i + idx) % 4], stops[(i + idx + 1) % 4], frac));
+      }
+
+      function paintMiniPreview(phase) {
+        if (!snapshot) return;
+        const st = snapshot.state;
+        const theme = snapshot.activeTheme;
+        const tokens = theme.tokens || {};
+        const isDark = theme.appearance === "dark" || (theme.appearance === null && document.documentElement.dataset.theme === "dark");
+
+        const bgPage = tokens["--bg-page"] || (isDark ? "#15110D" : "#FBF9F5");
+        const bgSide = tokens["--bg-sidebar"] || (isDark ? "#110D0A" : "#F5F2EC");
+        const fg = tokens["--color-text"] || (isDark ? "#F5EBD8" : "#1C1712");
+        const fg2 = tokens["--color-text-2"] || (isDark ? "#D3C5AD" : "#473D33");
+        const border = tokens["--color-border-subtle"] || (isDark ? "#2C231A" : "#E9E3D9");
+
+        const card = document.getElementById("previewCard");
+        const mesh = document.getElementById("previewMesh");
+        card.style.backgroundColor = bgPage;
+        card.style.color = fg;
+        card.style.setProperty("--pv-border", border);
+
+        const breatheOn = st.overlayEnabled && st.breathe.enabled;
+        const liveStops = breatheOn && st.breathe.shimmer ? shiftStops(st.stops, phase * 0.16) : st.stops;
+        const kBase = st.intensity || 1;
+        const k = breatheOn && st.breathe.pulse ? Math.max(0.15, Math.min(3.4, kBase * (1 + Math.sin(phase * 0.78) * 0.24))) : kBase;
+        const p1x = breatheOn && st.breathe.wave ? 15 + Math.sin(phase * 0.9) * 14 : 15;
+        const p1y = breatheOn && st.breathe.wave ? 15 + Math.sin(phase * 0.75) * 13 : 15;
+        const p2x = breatheOn && st.breathe.wave ? 85 - Math.sin(phase * 0.85) * 14 : 85;
+        const p2y = breatheOn && st.breathe.wave ? 25 + Math.sin(phase * 1.05) * 14 : 25;
+        const p3x = breatheOn && st.breathe.wave ? 25 + Math.sin(phase * 0.7) * 14 : 25;
+        const p3y = breatheOn && st.breathe.wave ? 85 - Math.sin(phase * 0.8) * 13 : 85;
+        const p4x = breatheOn && st.breathe.wave ? 85 - Math.sin(phase * 0.65) * 14 : 85;
+        const p4y = breatheOn && st.breathe.wave ? 85 - Math.sin(phase * 0.95) * 13 : 85;
+
+        const [c1, c2, c3, c4] = liveStops;
+        if (st.overlayEnabled) {
+          mesh.style.backgroundImage = [
+            `radial-gradient(ellipse 75% 55% at ${p1x.toFixed(0)}% ${p1y.toFixed(0)}%, ${rgba(c1, 0.22 * k)} 0%, transparent 70%)`,
+            `radial-gradient(ellipse 65% 75% at ${p2x.toFixed(0)}% ${p2y.toFixed(0)}%, ${rgba(c2, 0.22 * k)} 0%, transparent 72%)`,
+            `radial-gradient(ellipse 75% 60% at ${p3x.toFixed(0)}% ${p3y.toFixed(0)}%, ${rgba(c3, 0.22 * k)} 0%, transparent 72%)`,
+            `radial-gradient(ellipse 70% 70% at ${p4x.toFixed(0)}% ${p4y.toFixed(0)}%, ${rgba(c4, 0.26 * k)} 0%, transparent 75%)`,
+            `linear-gradient(${st.angles.base}deg, ${rgba(c1, 0.14 * k)} 0%, ${rgba(c2, 0.11 * k)} 33%, ${rgba(c3, 0.11 * k)} 66%, ${rgba(c4, 0.16 * k)} 100%)`,
+          ].join(", ");
+        } else {
+          mesh.style.backgroundImage = "none";
+        }
+
+        const pvBar = document.getElementById("pvBar");
+        const pvSide = document.getElementById("pvSidebar");
+        const pvStatus = document.getElementById("pvStatus");
+        const pvSel = document.getElementById("pvSel");
+
+        pvBar.style.background = st.overlayEnabled && !st.seamless && st.components.bars.enabled
+          ? `linear-gradient(90deg, ${rgba(c1, 0.22 * k)}, ${rgba(c2, 0.16 * k)}, ${rgba(c3, 0.16 * k)}, ${rgba(c4, 0.22 * k)})`
+          : "transparent";
+        pvStatus.style.background = pvBar.style.background;
+        pvSide.style.background = !st.overlayEnabled || !st.components.sidebar.enabled
+          ? bgSide
+          : st.components.sidebar.customPalette
+          ? `linear-gradient(165deg, ${rgba(st.components.sidebar.customPalette.stops[0], 0.2 * k)}, ${rgba(st.components.sidebar.customPalette.stops[3], 0.22 * k)})`
+          : st.seamless
+          ? "transparent"
+          : `linear-gradient(165deg, ${rgba(c1, 0.18 * k)}, ${rgba(c4, 0.18 * k)})`;
+
+        pvSel.style.background = st.overlayEnabled && st.components.selection.enabled
+          ? `linear-gradient(90deg, ${rgba(c1, 0.3 * k)}, ${rgba(c2, 0.25 * k)}, ${rgba(c3, 0.25 * k)}, ${rgba(c4, 0.32 * k)})`
+          : "transparent";
+
+        const usePalSyn = st.overlayEnabled && st.components.syntax.enabled && st.syntaxMode === "palette";
+        document.getElementById("synKw").style.color = usePalSyn ? rgbToHex(c1) : (tokens["--color-syn-keyword"] || (isDark ? "#C9A8E0" : "#7A3B8F"));
+        document.getElementById("synFn").style.color = usePalSyn ? rgbToHex(c4) : (tokens["--color-syn-function"] || (isDark ? "#8EC3E6" : "#026F9E"));
+        document.getElementById("synTy").style.color = usePalSyn ? rgbToHex(c2) : (tokens["--color-syn-type"] || (isDark ? "#FCC780" : "#A04A07"));
+        document.getElementById("synStr").style.color = usePalSyn ? rgbToHex(c3) : (tokens["--color-syn-string"] || (isDark ? "#A9D18E" : "#15702F"));
+        document.getElementById("synOp").style.color = fg2;
+        document.getElementById("synCom").style.color = tokens["--color-syn-comment"] || (isDark ? "#AF9F85" : "#6B5F51");
+
+        document.getElementById("pvTitle").textContent = `${theme.label} · ${st.overlayEnabled ? st.paletteName : "Overlay Off"}`;
+        document.getElementById("pvModeTag").textContent = st.seamless ? "Seamless" : "Split Panels";
+        document.getElementById("pvStatusLeft").textContent = st.overlayEnabled ? `↻ ${st.paletteName}` : "↻ Overlay Off";
+        document.getElementById("pvStatusRight").textContent = `Breathe: ${st.breathe.enabled ? "On" : "Off"} · ${Math.round(st.intensity * 100)}%`;
+      }
+
+      function syncPreviewAnimation() {
+        if (previewTimer) {
+          clearInterval(previewTimer);
+          previewTimer = null;
+        }
+        if (snapshot && snapshot.state.overlayEnabled && snapshot.state.breathe.enabled) {
+          previewTimer = setInterval(() => {
+            if (document.hidden) return;
+            const speed = (snapshot.state.breathe.speedPct || 100) / 100;
+            previewPhase += 0.05 * speed;
+            paintMiniPreview(previewPhase);
+          }, 100);
+        } else {
+          paintMiniPreview(previewPhase);
+        }
+      }
+
+      function render() {
+        if (!snapshot) return;
+        const st = snapshot.state;
+        const theme = snapshot.activeTheme;
+
+        document.getElementById("brandDot").style.background = swatchCss(st.stops);
+        document.getElementById("subtitle").textContent = `${theme.label} · ${st.overlayEnabled ? st.paletteName : "Overlay Off"}`;
+
+        document.getElementById("btnUndo").disabled = !st.history || st.history.length === 0;
+        const btnBreathe = document.getElementById("btnBreathe");
+        btnBreathe.classList.toggle("ok-active", st.breathe.enabled && st.overlayEnabled);
+        document.getElementById("btnOverlay").textContent = st.overlayEnabled ? "Overlay: On" : "Overlay: Off";
+        document.getElementById("btnOverlay").classList.toggle("active", st.overlayEnabled);
+
+        const notice = document.getElementById("hostNotice");
+        const noticeText = document.getElementById("hostNoticeText");
+        const badge = document.getElementById("hostBadge");
+        if (snapshot.hostThemeSupported) {
+          notice.classList.add("live");
+          badge.className = "badge live";
+          badge.textContent = "Live Host Theme Active";
+          noticeText.textContent = "Changes apply live across your entire OpenAgentd window.";
+        } else {
+          notice.classList.remove("live");
+          badge.className = "badge preview";
+          badge.textContent = "Studio Preview Mode";
+          noticeText.textContent = "This OpenAgentd build has not enabled the Plugin Theme API yet — preview live here or export CSS in the Export tab.";
+        }
+
+        const pct = Math.round(st.intensity * 100);
+        document.getElementById("intensitySlider").value = String(pct);
+        document.getElementById("intensityVal").textContent = `${pct}%`;
+
+        document.getElementById("btnSeamless").textContent = st.seamless ? "Seamless: On" : "Split Panels";
+        document.getElementById("btnSeamless").classList.toggle("active", st.seamless);
+        document.getElementById("btnSyntax").textContent = st.syntaxMode === "palette" ? "Syntax: Palette" : "Syntax: Semantic";
+        document.getElementById("btnSyntax").classList.toggle("active", st.syntaxMode === "palette");
+        document.getElementById("btnFavOnly").classList.toggle("active", st.favOnly);
+        document.getElementById("btnStartup").classList.toggle("active", st.autoOnStartup);
+
+        document.getElementById("btnWave").classList.toggle("active", st.breathe.wave);
+        document.getElementById("btnPulse").classList.toggle("active", st.breathe.pulse);
+        document.getElementById("btnShimmer").classList.toggle("active", st.breathe.shimmer);
+        document.getElementById("btnMorph").classList.toggle("active", st.breathe.morph);
+        document.getElementById("speedSlider").value = String(st.breathe.speedPct);
+        document.getElementById("speedVal").textContent = `${st.breathe.speedPct}%`;
+
+        // Sync 4 stop pickers
+        for (let i = 0; i < 4; i++) {
+          const hex = rgbToHex(st.stops[i]);
+          document.getElementById(`pick${i}`).value = hex;
+          document.getElementById(`hex${i}`).textContent = hex;
+        }
+
+        const compLabel = targetComponent === "all"
+          ? "All"
+          : (snapshot.components.find((c) => c.key === targetComponent)?.label || targetComponent);
+        document.getElementById("btnTargetComp").textContent = `Target: ${compLabel}`;
+
+        renderPalettes();
+        renderThemes();
+        renderComponents();
+        renderShortcuts();
+        syncPreviewAnimation();
+      }
+
+      function renderPalettes() {
+        const grid = document.getElementById("paletteGrid");
+        const query = (document.getElementById("paletteSearch").value || "").trim().toLowerCase();
+        const st = snapshot.state;
+
+        const filtered = snapshot.palettes.filter((p) => {
+          if (activeCategory === "curated" && p.category !== "curated") return false;
+          if (activeCategory === "pure" && p.category !== "pure") return false;
+          if (activeCategory === "favorites" && !p.isFavorite) return false;
+          if (activeCategory === "custom" && !p.isCustom) return false;
+          if (query && !p.name.toLowerCase().includes(query)) return false;
+          return true;
+        });
+
+        grid.innerHTML = "";
+        for (const p of filtered) {
+          const isSelected = targetComponent === "all"
+            ? st.overlayEnabled && st.paletteName === p.name
+            : st.components[targetComponent]?.customPalette?.name === p.name;
+
+          const card = document.createElement("div");
+          card.className = "palette-item" + (isSelected ? " selected" : "");
+          card.addEventListener("click", () => runAndRender("set_palette", {
+            name: p.name,
+            stops: p.stops,
+            component: targetComponent,
+          }, `Applied ${p.name}`));
+
+          const sw = document.createElement("div");
+          sw.className = "swatch";
+          sw.style.background = swatchCss(p.stops);
+
+          const meta = document.createElement("div");
+          meta.className = "palette-meta";
+          const nameEl = document.createElement("span");
+          nameEl.className = "palette-name";
+          nameEl.textContent = p.name;
+          nameEl.title = `${p.name} (${p.hexes.join(" · ")})`;
+
+          const right = document.createElement("div");
+          right.style.display = "flex";
+          const favBtn = document.createElement("button");
+          favBtn.type = "button";
+          favBtn.className = "mini-icon-btn" + (p.isFavorite ? " fav" : "");
+          favBtn.textContent = p.isFavorite ? "★" : "☆";
+          favBtn.title = p.isFavorite ? "Remove from favorites" : "Add to favorites";
+          favBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            runAndRender("manage_palettes", { action: "toggle_favorite", name: p.name });
+          });
+          right.appendChild(favBtn);
+
+          if (!p.isDefault) {
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "mini-icon-btn";
+            delBtn.textContent = "×";
+            delBtn.title = "Hide / remove palette";
+            delBtn.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              runAndRender("manage_palettes", { action: "remove", name: p.name }, `Removed ${p.name}`);
+            });
+            right.appendChild(delBtn);
+          }
+
+          meta.appendChild(nameEl);
+          meta.appendChild(right);
+          card.appendChild(sw);
+          card.appendChild(meta);
+          grid.appendChild(card);
+        }
+
+        const removed = st.removedPalettes || [];
+        const restoreRow = document.getElementById("restoreRow");
+        if (removed.length > 0) {
+          restoreRow.style.display = "flex";
+          document.getElementById("removedCountText").textContent = `${removed.length} built-in palette(s) hidden`;
+        } else {
+          restoreRow.style.display = "none";
+        }
+      }
+
+      function renderThemes() {
+        const grid = document.getElementById("themeGrid");
+        const activeId = snapshot.state.themeId;
+        grid.innerHTML = "";
+        for (const t of snapshot.themes) {
+          const card = document.createElement("div");
+          card.className = "theme-card" + (t.id === activeId ? " selected" : "");
+          card.addEventListener("click", () => runAndRender("set_theme", { theme: t.id }, `Theme: ${t.label}`));
+
+          const bars = document.createElement("div");
+          bars.className = "theme-bars";
+          for (const hex of t.preview) {
+            const cell = document.createElement("div");
+            cell.style.background = hex;
+            bars.appendChild(cell);
+          }
+
+          const title = document.createElement("div");
+          title.className = "theme-title";
+          title.textContent = t.label;
+
+          const desc = document.createElement("div");
+          desc.className = "theme-desc";
+          desc.textContent = t.description;
+
+          card.appendChild(bars);
+          card.appendChild(title);
+          card.appendChild(desc);
+          grid.appendChild(card);
+        }
+      }
+
+      function renderComponents() {
+        const list = document.getElementById("compList");
+        const st = snapshot.state;
+        list.innerHTML = "";
+        for (const def of snapshot.components) {
+          const cfg = st.components[def.key];
+          const row = document.createElement("div");
+          row.className = "comp-row";
+
+          const info = document.createElement("div");
+          info.className = "comp-info";
+          info.innerHTML = `<span class="comp-name">${def.label}</span><span class="comp-tip">${def.tip}</span>`;
+
+          const controls = document.createElement("div");
+          controls.className = "chip-group";
+          controls.style.alignItems = "center";
+
+          const sw = document.createElement("div");
+          sw.className = "comp-swatch";
+          sw.style.background = cfg.enabled
+            ? swatchCss(cfg.customPalette ? cfg.customPalette.stops : st.stops)
+            : "repeating-linear-gradient(45deg, rgba(128,128,128,0.15) 0 4px, transparent 4px 8px)";
+          sw.title = cfg.customPalette ? `Custom: ${cfg.customPalette.name}` : "Unified palette";
+          controls.appendChild(sw);
+
+          const toggleBtn = document.createElement("button");
+          toggleBtn.textContent = cfg.enabled ? "On" : "Off";
+          toggleBtn.classList.toggle("active", cfg.enabled);
+          toggleBtn.addEventListener("click", () => runAndRender("set_layout", {
+            component: def.key,
+            componentEnabled: !cfg.enabled,
+          }));
+          controls.appendChild(toggleBtn);
+
+          const pickBtn = document.createElement("button");
+          pickBtn.textContent = cfg.customPalette ? cfg.customPalette.name : "Pick Palette";
+          pickBtn.addEventListener("click", () => {
+            targetComponent = def.key;
+            switchTab("palettes");
+            render();
+            showToast(`Click any palette to assign to ${def.label}`);
+          });
+          controls.appendChild(pickBtn);
+
+          if (cfg.customPalette) {
+            const clearBtn = document.createElement("button");
+            clearBtn.textContent = "Clear";
+            clearBtn.addEventListener("click", () => runAndRender("set_layout", {
+              component: def.key,
+              clearComponentPalette: true,
+            }, `Cleared ${def.label} override`));
+            controls.appendChild(clearBtn);
+          }
+
+          row.appendChild(info);
+          row.appendChild(controls);
+          list.appendChild(row);
+        }
+      }
+
+      function renderShortcuts() {
+        const table = document.getElementById("shortcutTable");
+        table.innerHTML = "";
+        for (const s of snapshot.shortcuts) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>${s.label}</td><td style="text-align:right;"><kbd>${s.keys}</kbd></td>`;
+          table.appendChild(tr);
+        }
+      }
+
+      async function runAndRender(tool, args, toastMsg) {
+        try {
+          const text = await callTool(tool, args);
+          snapshot = JSON.parse(text);
+          render();
+          if (toastMsg) showToast(toastMsg);
+        } catch (err) {
+          showToast(String(err.message || err));
+        }
+      }
+
+      async function refreshCssExport() {
+        try {
+          const css = await callTool("export_css", {});
+          document.getElementById("cssExportBox").textContent = css;
+        } catch (err) {
+          document.getElementById("cssExportBox").textContent = `Error: ${err.message || err}`;
+        }
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.tab === tab);
+        });
+        ["palettes", "themes", "components", "export"].forEach((id) => {
+          document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== tab);
+        });
+        if (tab === "export") void refreshCssExport();
+      }
+
+      // Wire events
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.addEventListener("click", () => switchTab(b.dataset.tab));
+      });
+      document.querySelectorAll("#catFilters button").forEach((b) => {
+        b.addEventListener("click", () => {
+          activeCategory = b.dataset.cat;
+          document.querySelectorAll("#catFilters button").forEach((x) => x.classList.toggle("active", x === b));
+          renderPalettes();
+        });
+      });
+      document.getElementById("paletteSearch").addEventListener("input", renderPalettes);
+
+      document.getElementById("btnRoll").addEventListener("click", () =>
+        runAndRender("roll_palette", { mode: "auto", component: targetComponent })
+      );
+      document.getElementById("btnRollProcedural").addEventListener("click", () =>
+        runAndRender("roll_palette", { mode: "procedural", component: targetComponent })
+      );
+      document.getElementById("btnUndo").addEventListener("click", () => runAndRender("undo_palette", {}));
+      document.getElementById("btnRotate").addEventListener("click", () =>
+        runAndRender("rotate_corners", { component: targetComponent })
+      );
+      document.getElementById("btnBreathe").addEventListener("click", () =>
+        runAndRender("set_breathe", { toggle: true })
+      );
+      document.getElementById("btnOverlay").addEventListener("click", () =>
+        runAndRender("set_overlay_enabled", {})
+      );
+      document.getElementById("btnSeamless").addEventListener("click", () =>
+        runAndRender("set_layout", { seamless: !snapshot.state.seamless })
+      );
+      document.getElementById("btnSyntax").addEventListener("click", () =>
+        runAndRender("set_layout", {
+          syntaxMode: snapshot.state.syntaxMode === "semantic" ? "palette" : "semantic",
+        })
+      );
+      document.getElementById("btnFavOnly").addEventListener("click", () =>
+        runAndRender("manage_palettes", { action: "toggle_fav_only" })
+      );
+      document.getElementById("btnStartup").addEventListener("click", () =>
+        runAndRender("manage_palettes", { action: "toggle_auto_startup" })
+      );
+      document.getElementById("btnResetClassic").addEventListener("click", () =>
+        runAndRender("manage_palettes", { action: "reset_classic" }, "Reset to Gradient Classic")
+      );
+      document.getElementById("btnRestoreRemoved").addEventListener("click", () =>
+        runAndRender("manage_palettes", { action: "restore_all" }, "Restored all hidden palettes")
+      );
+      document.getElementById("btnRandomTheme").addEventListener("click", () =>
+        runAndRender("set_theme", { theme: "random" })
+      );
+      document.getElementById("btnResetComponents").addEventListener("click", () =>
+        runAndRender("set_layout", { resetAllComponents: true }, "Reset all components")
+      );
+
+      document.getElementById("btnTargetComp").addEventListener("click", () => {
+        const order = ["all", ...snapshot.components.map((c) => c.key)];
+        const idx = (order.indexOf(targetComponent) + 1) % order.length;
+        targetComponent = order[idx];
+        render();
+      });
+
+      document.getElementById("intensitySlider").addEventListener("change", (e) => {
+        runAndRender("set_intensity", { intensity: Number(e.target.value) / 100 });
+      });
+      document.getElementById("intensitySlider").addEventListener("input", (e) => {
+        document.getElementById("intensityVal").textContent = `${e.target.value}%`;
+      });
+
+      document.getElementById("btnWave").addEventListener("click", () =>
+        runAndRender("set_breathe", { wave: !snapshot.state.breathe.wave })
+      );
+      document.getElementById("btnPulse").addEventListener("click", () =>
+        runAndRender("set_breathe", { pulse: !snapshot.state.breathe.pulse })
+      );
+      document.getElementById("btnShimmer").addEventListener("click", () =>
+        runAndRender("set_breathe", { shimmer: !snapshot.state.breathe.shimmer })
+      );
+      document.getElementById("btnMorph").addEventListener("click", () =>
+        runAndRender("set_breathe", { morph: !snapshot.state.breathe.morph })
+      );
+      document.getElementById("speedSlider").addEventListener("change", (e) => {
+        runAndRender("set_breathe", { speedPct: Number(e.target.value) });
+      });
+      document.getElementById("speedSlider").addEventListener("input", (e) => {
+        document.getElementById("speedVal").textContent = `${e.target.value}%`;
+      });
+
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`pick${i}`).addEventListener("change", () => {
+          const stops = [0, 1, 2, 3].map((k) => hexToRgb(document.getElementById(`pick${k}`).value));
+          const name = document.getElementById("customNameInput").value.trim() || "Custom Mix";
+          runAndRender("set_palette", { name, stops, component: targetComponent });
+        });
+      }
+
+      document.getElementById("btnApplyHexes").addEventListener("click", () => {
+        const raw = document.getElementById("hexPasteInput").value.trim();
+        const name = document.getElementById("customNameInput").value.trim() || "Custom Mix";
+        runAndRender("set_palette", { name, colors: raw, component: targetComponent }, `Applied ${name}`);
+      });
+
+      document.getElementById("btnSaveCustom").addEventListener("click", () => {
+        const stops = [0, 1, 2, 3].map((k) => hexToRgb(document.getElementById(`pick${k}`).value));
+        const name = document.getElementById("customNameInput").value.trim();
+        runAndRender("manage_palettes", { action: "save_custom", name, stops }, "Saved custom palette");
+      });
+
+      document.getElementById("btnRefreshCss").addEventListener("click", refreshCssExport);
+      document.getElementById("btnCopyCss").addEventListener("click", async () => {
+        const text = document.getElementById("cssExportBox").textContent || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("Copied CSS to clipboard");
+        } catch {
+          showToast("Select and copy the CSS block manually");
+        }
+      });
+
+      // Boot MCP Apps bridge
+      (async () => {
+        try {
+          const init = await rpc("ui/initialize", {
+            protocolVersion: "2026-01-26",
+            appInfo: { name: "gradient-themes", version: "1.0.0" },
+            appCapabilities: {},
+          });
+          if (init && init.hostContext && init.hostContext.theme) {
+            applyHostPolarity(init.hostContext.theme);
+          }
+          parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }, "*");
+          await runAndRender("get_state", {});
+        } catch (err) {
+          document.getElementById("subtitle").textContent = `Init failed: ${err.message || err}`;
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>
