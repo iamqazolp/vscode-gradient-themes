@@ -10,7 +10,9 @@
 import {
   CURATED_PALETTES,
   hexToRgb,
+  hslToRgb,
   rgbToHex,
+  rgbToHsl,
   toReadableSyntaxRgb,
   type PaletteDef,
   type RgbTuple,
@@ -121,6 +123,156 @@ function multiStopLerp(stops: string[], t: number): string {
   return lerpHex(stops[idx], stops[Math.min(idx + 1, stops.length - 1)], frac);
 }
 
+function linearizeChannel(channel255: number): number {
+  const s = Math.max(0, Math.min(255, channel255)) / 255;
+  return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+}
+
+export function relativeLuminance(rgb: RgbTuple): number {
+  return (
+    0.2126 * linearizeChannel(rgb[0]) +
+    0.7152 * linearizeChannel(rgb[1]) +
+    0.0722 * linearizeChannel(rgb[2])
+  );
+}
+
+export function contrastRatio(hexA: string, hexB: string): number {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  if (!a || !b) return 1;
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const hi = Math.max(la, lb);
+  const lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Matches OpenAgentd 4.1.0 `washCss` alpha formula (`clamp(0.02, 0.3, 0.18 * strength)`). */
+export function compositeWashOverBg(bgHex: string, stop: RgbTuple, strength: number): string {
+  const bg = hexToRgb(bgHex) ?? ([255, 255, 255] as RgbTuple);
+  const alpha = Math.min(0.3, Math.max(0.02, 0.18 * strength));
+  return rgbToHex([
+    Math.round(bg[0] * (1 - alpha) + stop[0] * alpha),
+    Math.round(bg[1] * (1 - alpha) + stop[1] * alpha),
+    Math.round(bg[2] * (1 - alpha) + stop[2] * alpha),
+  ]);
+}
+
+function minContrastAgainst(fgHex: string, bgHexes: readonly string[]): number {
+  let min = Infinity;
+  for (const bg of bgHexes) {
+    const r = contrastRatio(fgHex, bg);
+    if (r < min) min = r;
+  }
+  return min;
+}
+
+/**
+ * Adjust a color's lightness in HSL until it meets `minRatio` against every
+ * background in `bgHexes`, preserving its hue and saturation character.
+ */
+function ensureContrast(
+  fgHex: string,
+  bgHexes: readonly string[],
+  minRatio: number,
+  isDarkBg: boolean
+): string {
+  if (minContrastAgainst(fgHex, bgHexes) >= minRatio) return fgHex;
+  const rgb = hexToRgb(fgHex);
+  if (!rgb) return isDarkBg ? "#F1F5F9" : "#0F172A";
+  const [h, s, startL] = rgbToHsl(rgb);
+
+  if (isDarkBg) {
+    for (let l = Math.ceil(startL); l <= 96; l++) {
+      const sat = l > 86 ? Math.min(s, Math.max(12, s * ((100 - l) / 14))) : s;
+      const cand = rgbToHex(hslToRgb(h, sat, l));
+      if (minContrastAgainst(cand, bgHexes) >= minRatio) return cand;
+    }
+    return "#F8FAFC";
+  }
+
+  for (let l = Math.floor(startL); l >= 6; l--) {
+    const cand = rgbToHex(hslToRgb(h, s, l));
+    if (minContrastAgainst(cand, bgHexes) >= minRatio) return cand;
+  }
+  return "#0F172A";
+}
+
+function pickBestOnColor(bgHex: string): string {
+  return contrastRatio("#FFFFFF", bgHex) >= contrastRatio("#0B0D14", bgHex)
+    ? "#FFFFFF"
+    : "#0B0D14";
+}
+
+function enforceThemeContrast(
+  tokens: Record<string, string>,
+  type: "light" | "dark",
+  wash?: { stops: readonly RgbTuple[]; strength: number }
+): Record<string, string> {
+  const isDark = type === "dark";
+  const out: Record<string, string> = { ...tokens };
+
+  const baseSurfaces = [
+    out["--bg-page"],
+    out["--bg-card"],
+    out["--bg-sidebar"],
+    out["--color-surface-2"],
+  ].filter(Boolean);
+
+  const washSurfaces = wash
+    ? wash.stops.map((stop) => compositeWashOverBg(out["--bg-page"], stop, wash.strength))
+    : [];
+  const allSurfaces = [...baseSurfaces, ...washSurfaces];
+  const codeSurfaces = [out["--bg-page"], out["--bg-card"], ...washSurfaces].filter(Boolean);
+
+  out["--color-text"] = ensureContrast(out["--color-text"], allSurfaces, 7.5, isDark);
+  out["--color-text-2"] = ensureContrast(out["--color-text-2"], allSurfaces, 5.8, isDark);
+  out["--color-text-muted"] = ensureContrast(out["--color-text-muted"], allSurfaces, 5.5, isDark);
+  out["--color-text-subtle"] = ensureContrast(out["--color-text-subtle"], allSurfaces, 5.0, isDark);
+
+  const accent = ensureContrast(out["--color-accent"], allSurfaces, 5.0, isDark);
+  out["--color-accent"] = accent;
+  out["--bg-send"] = accent;
+  out["--accent-blue"] = ensureContrast(out["--accent-blue"], allSurfaces, 4.8, isDark);
+  out["--focus-outline"] = accent;
+  out["--color-text-on-accent"] = pickBestOnColor(accent);
+
+  out["--color-text-on-selected"] = ensureContrast(
+    out["--color-text-on-selected"],
+    [out["--color-fill-selected"]],
+    5.0,
+    isDark
+  );
+  out["--color-text-on-highlight"] = ensureContrast(
+    out["--color-text-on-highlight"],
+    [out["--color-fill-highlight"]],
+    5.0,
+    isDark
+  );
+  out["--color-tooltip-text"] = ensureContrast(
+    out["--color-tooltip-text"],
+    [out["--bg-tooltip"]],
+    7.0,
+    isDark
+  );
+  out["--color-error"] = ensureContrast(out["--color-error"], allSurfaces, 5.0, isDark);
+
+  const synKeys = [
+    "--color-syn-comment",
+    "--color-syn-keyword",
+    "--color-syn-function",
+    "--color-syn-string",
+    "--color-syn-number",
+    "--color-syn-type",
+    "--color-syn-operator",
+  ] as const;
+  for (const k of synKeys) {
+    out[k] = ensureContrast(out[k], codeSurfaces, 4.8, isDark);
+  }
+
+  return out;
+}
+
 function buildPublicTokens(type: "light" | "dark", p: RawThemePalette): Record<string, string> {
   const stops = p.gradientStops;
   const stage = p.pureWhiteCanvas ? "#EEF2F7" : multiStopLerp(stops, 0.0);
@@ -138,7 +290,7 @@ function buildPublicTokens(type: "light" | "dark", p: RawThemePalette): Record<s
   const fillSelected = isLight ? lerpHex(sidebar, p.blueAccent, 0.2) : lerpHex(card, p.blueAccent, 0.28);
   const fillHighlight = isLight ? lerpHex(page, p.blueAccent, 0.1) : lerpHex(card, p.blueAccent, 0.16);
 
-  return {
+  const rawTokens: Record<string, string> = {
     "--bg-stage": stage,
     "--bg-page": page,
     "--bg-sidebar": sidebar,
@@ -168,11 +320,11 @@ function buildPublicTokens(type: "light" | "dark", p: RawThemePalette): Record<s
     "--color-tooltip-border": border,
     "--color-error": isLight ? "#B91C1C" : "#F87171",
     "--accent-blue": p.blueAccent,
-    "--accent-green": isLight ? "#16A34A" : "#4ADE80",
-    "--accent-orange": isLight ? "#D97706" : "#FBBF24",
-    "--accent-pink": isLight ? "#DB2777" : "#F472B6",
+    "--accent-green": isLight ? "#15803D" : "#4ADE80",
+    "--accent-orange": isLight ? "#B45309" : "#FBBF24",
+    "--accent-pink": isLight ? "#BE185D" : "#F472B6",
     "--accent-purple": p.purpleBlend,
-    "--accent-red": isLight ? "#DC2626" : "#F87171",
+    "--accent-red": isLight ? "#B91C1C" : "#F87171",
     "--color-syn-comment": p.comment,
     "--color-syn-keyword": p.redStar,
     "--color-syn-function": p.blueStar,
@@ -182,6 +334,7 @@ function buildPublicTokens(type: "light" | "dark", p: RawThemePalette): Record<s
     "--color-syn-operator": p.tealBlend,
     "--focus-outline": p.blueAccent,
   };
+  return enforceThemeContrast(rawTokens, type);
 }
 
 function makeTheme(
@@ -452,23 +605,19 @@ export function buildOpenAgentdThemeFile(opts: {
     dark["--color-syn-operator"] = dSyn[1];
   }
 
+  const rawStrength = (opts.intensity ?? 1.0) * 0.8;
+  const strength = Math.round(Math.max(0.05, Math.min(1.0, rawStrength)) * 100) / 100;
+  const wash = opts.overlayEnabled !== false ? { stops: opts.stops, strength } : undefined;
+
   const file: OpenAgentdThemeFileJson = {
     schema_version: 1,
     name: opts.name.trim().slice(0, 60) || "Gradient Theme",
-    light,
-    dark,
+    light: enforceThemeContrast(light, "light", wash),
+    dark: enforceThemeContrast(dark, "dark", wash),
   };
 
-  if (opts.overlayEnabled !== false) {
-    // Map Studio intensity (0.2..3.0, default 1.0) onto OpenAgentd 4.1.0 wash strength (0.05..1.0)
-    const rawStrength = (opts.intensity ?? 1.0) * 0.8;
-    const strength = Math.round(Math.max(0.05, Math.min(1.0, rawStrength)) * 100) / 100;
-    file.effects = {
-      wash: {
-        stops: opts.stops,
-        strength,
-      },
-    };
+  if (wash) {
+    file.effects = { wash };
   }
 
   return file;
@@ -481,60 +630,69 @@ export function buildPaletteThemeFile(palette: PaletteDef): OpenAgentdThemeFileJ
   const accentDark = rgbToHex(toReadableSyntaxRgb(palette.stops[0], true));
   const lSyn = palette.stops.map((s) => rgbToHex(toReadableSyntaxRgb(s, false)));
   const dSyn = palette.stops.map((s) => rgbToHex(toReadableSyntaxRgb(s, true)));
+  const isNeutral = palette.stops.every((s) => rgbToHsl(s)[1] < 12);
+  const wash = { stops: palette.stops, strength: 0.85 };
 
-  const light = buildPublicTokens("light", {
-    gradientStops: [
-      lerpHex("#FFFFFF", accentHex, 0.14),
-      lerpHex("#FFFFFF", rgbToHex(palette.stops[1]), 0.09),
-      lerpHex("#FFFFFF", rgbToHex(palette.stops[2]), 0.05),
-      "#FDFEFF",
-    ],
-    fg: "#14202E",
-    fgMuted: "#3F556B",
-    fgDim: "#6E859C",
-    comment: "#6E859C",
-    badgeFg: "#FFFFFF",
-    redStar: lSyn[0],
-    yellowStar: lSyn[1],
-    greenStar: lSyn[2],
-    tealBlend: lSyn[3],
-    blueStar: lSyn[3],
-    blueAccent: accentLight,
-    purpleBlend: lSyn[0],
-  });
+  const light = enforceThemeContrast(
+    buildPublicTokens("light", {
+      gradientStops: isNeutral
+        ? ["#E6E7EB", "#F0F1F4", "#F8F9FA", "#FFFFFF"]
+        : [
+            lerpHex("#FFFFFF", accentHex, 0.14),
+            lerpHex("#FFFFFF", rgbToHex(palette.stops[1]), 0.09),
+            lerpHex("#FFFFFF", rgbToHex(palette.stops[2]), 0.05),
+            "#FDFEFF",
+          ],
+      fg: isNeutral ? "#18181B" : "#14202E",
+      fgMuted: isNeutral ? "#3F3F46" : "#384B5F",
+      fgDim: isNeutral ? "#52525B" : "#4A5E73",
+      comment: isNeutral ? "#52525B" : "#4A5E73",
+      badgeFg: "#FFFFFF",
+      redStar: lSyn[0],
+      yellowStar: lSyn[1],
+      greenStar: lSyn[2],
+      tealBlend: lSyn[3],
+      blueStar: lSyn[3],
+      blueAccent: accentLight,
+      purpleBlend: lSyn[0],
+    }),
+    "light",
+    wash
+  );
 
-  const dark = buildPublicTokens("dark", {
-    gradientStops: [
-      lerpHex("#0B0D14", accentHex, 0.1),
-      lerpHex("#0E121B", rgbToHex(palette.stops[1]), 0.09),
-      lerpHex("#131824", rgbToHex(palette.stops[2]), 0.08),
-      lerpHex("#181E2D", rgbToHex(palette.stops[3]), 0.07),
-    ],
-    fg: "#EAF0F7",
-    fgMuted: "#A5B5C9",
-    fgDim: "#687C94",
-    comment: "#687C94",
-    badgeFg: "#0B0D14",
-    redStar: dSyn[0],
-    yellowStar: dSyn[1],
-    greenStar: dSyn[2],
-    tealBlend: dSyn[3],
-    blueStar: dSyn[3],
-    blueAccent: accentDark,
-    purpleBlend: dSyn[0],
-  });
+  const dark = enforceThemeContrast(
+    buildPublicTokens("dark", {
+      gradientStops: isNeutral
+        ? ["#0C0C0E", "#121316", "#18191D", "#1E2026"]
+        : [
+            lerpHex("#0B0D14", accentHex, 0.1),
+            lerpHex("#0E121B", rgbToHex(palette.stops[1]), 0.09),
+            lerpHex("#131824", rgbToHex(palette.stops[2]), 0.08),
+            lerpHex("#181E2D", rgbToHex(palette.stops[3]), 0.07),
+          ],
+      fg: isNeutral ? "#F4F4F5" : "#EAF0F7",
+      fgMuted: isNeutral ? "#C4C4CC" : "#B0C0D4",
+      fgDim: isNeutral ? "#A1A1AA" : "#96A8BE",
+      comment: isNeutral ? "#A1A1AA" : "#96A8BE",
+      badgeFg: "#0B0D14",
+      redStar: dSyn[0],
+      yellowStar: dSyn[1],
+      greenStar: dSyn[2],
+      tealBlend: dSyn[3],
+      blueStar: dSyn[3],
+      blueAccent: accentDark,
+      purpleBlend: dSyn[0],
+    }),
+    "dark",
+    wash
+  );
 
   return {
     schema_version: 1,
     name: `Gradient — ${palette.name}`,
     light,
     dark,
-    effects: {
-      wash: {
-        stops: palette.stops,
-        strength: 0.85,
-      },
-    },
+    effects: { wash },
   };
 }
 
@@ -546,7 +704,7 @@ export function slugifyThemeId(name: string): string {
     .replace(/--+/g, "-");
 }
 
-/** Canonical list of all 35 theme files shipped in `dev.openagentd/themes/`. */
+/** Canonical list of all 36 theme files shipped in `dev.openagentd/themes/` (6 core pairs + 30 curated & single-color washes). */
 export function buildAllShippedThemeFiles(): Array<{ id: string; file: OpenAgentdThemeFileJson }> {
   const corePairs: Array<{
     id: string;

@@ -30,7 +30,7 @@ export const DEFAULT_ANGLES: GradientAngles = {
   panel: 105,
 };
 
-/** All 30 curated 4-stop palettes from VSCode Gradient Themes. */
+/** All 31 curated 4-stop palettes (1 default + 21 multi-color + 9 monochrome Pure washes). */
 export const CURATED_PALETTES: readonly PaletteDef[] = [
   {
     name: DEFAULT_PALETTE_NAME,
@@ -333,6 +333,16 @@ export const CURATED_PALETTES: readonly PaletteDef[] = [
       [196, 181, 253], // #C4B5FD
     ],
   },
+  {
+    name: "Pure Gray",
+    category: "pure",
+    stops: [
+      [82, 82, 91],    // #52525B Graphite
+      [113, 113, 122], // #71717A Zinc
+      [161, 161, 170], // #A1A1AA Silver
+      [212, 212, 216], // #D4D4D8 Mist
+    ],
+  },
 ];
 
 export function clampByte(n: number): number {
@@ -436,10 +446,18 @@ export function rgba([r, g, b]: RgbTuple, alpha: number): string {
 
 export function toReadableSyntaxRgb(rgb: RgbTuple, isDark: boolean): RgbTuple {
   const [h, s, l] = rgbToHsl(rgb);
-  if (isDark) {
-    return hslToRgb(h, Math.max(86, Math.min(98, s + 14)), Math.max(74, Math.min(86, l + 8)));
+  // Preserve neutral monochrome character for achromatic / gray stops.
+  if (s < 12) {
+    const neutralSat = Math.min(10, s);
+    if (isDark) {
+      return hslToRgb(h, neutralSat, Math.max(76, Math.min(88, l + 24)));
+    }
+    return hslToRgb(h, neutralSat, Math.max(22, Math.min(34, l - 22)));
   }
-  return hslToRgb(h, Math.max(82, Math.min(96, s + 14)), Math.max(22, Math.min(35, l - 8)));
+  if (isDark) {
+    return hslToRgb(h, Math.max(78, Math.min(96, s + 12)), Math.max(74, Math.min(86, l + 10)));
+  }
+  return hslToRgb(h, Math.max(76, Math.min(94, s + 12)), Math.max(22, Math.min(34, l - 10)));
 }
 
 export function normalizePaletteName(name: string): string {

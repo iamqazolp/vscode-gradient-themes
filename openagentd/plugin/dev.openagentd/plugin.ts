@@ -399,14 +399,6 @@ export function buildSnapshot(state: GradientState): Json {
     components: COMPONENT_DEFS as unknown as Json,
     shortcuts: [
       { keys: "Mod+Alt+Shift+P", label: "Open Gradient Studio" },
-      { keys: "Mod+Alt+Shift+G", label: "Roll Random Palette" },
-      { keys: "Mod+Alt+Shift+Z", label: "Previous Palette (Undo)" },
-      { keys: "Mod+Alt+Shift+B", label: "Toggle Breathing Aurora" },
-      { keys: "Mod+Alt+Shift+S", label: "Seamless / Per-Panel" },
-      { keys: "Mod+Alt+Shift+C", label: "Code Syntax Mode" },
-      { keys: "Mod+Alt+Shift+R", label: "Swap Corner Colors" },
-      { keys: "Mod+Alt+Shift+ArrowUp / ArrowDown", label: "Intensity ±15%" },
-      { keys: "Mod+Alt+Shift+0", label: "Toggle Overlay On / Off" },
     ],
   };
 }
@@ -416,35 +408,6 @@ const recentNames: string[] = [];
 
 function syncAllUi(state: GradientState): void {
   saveState(state);
-
-  const activeTheme = BUILTIN_THEMES.find((t) => t.id === state.themeId) ?? BUILTIN_THEMES[0];
-  const hexSummary = state.stops.map(rgbToHex).join(" · ");
-  const rollLabel = state.overlayEnabled ? `↻ ${state.paletteName}` : "↻ Off";
-  const rollTip = state.overlayEnabled
-    ? `${activeTheme.label} · ${state.paletteName} (${hexSummary}) — Click to roll`
-    : `${activeTheme.label} · Gradient overlay off — Click to roll`;
-
-  try {
-    ui.setStatus("roll", {
-      label: rollLabel,
-      tone: state.overlayEnabled ? "info" : null,
-      tooltip: rollTip,
-    });
-    ui.setStatus("breathe", {
-      label: "Breathe",
-      tone: state.breathe.enabled && state.overlayEnabled ? "ok" : null,
-      tooltip: state.breathe.enabled
-        ? `Breathing Aurora active (${state.breathe.speedPct}% speed)`
-        : "Toggle Breathing Aurora animation",
-    });
-    ui.setStatus("studio", {
-      label: "Studio",
-      tone: null,
-      tooltip: `Open Gradient Studio (${activeTheme.label})`,
-    });
-  } catch (err) {
-    log.debug("gradient-themes: setStatus skipped", String(err));
-  }
 
   // Live-update any open Gradient Studio dock/page/settings frames.
   const snapshot = buildSnapshot(state);
@@ -548,7 +511,7 @@ const plugin: Plugin = {
   tools: [
     defineTool({
       name: "get_state",
-      description: "Read the current Gradient Themes state, active theme, 30 curated palettes, custom palettes, breathe settings, component config, and shortcuts.",
+      description: "Read the current Gradient Studio state, active theme, 31 curated palettes (including Pure Gray), custom palettes, breathe preview settings, component config, and shortcuts.",
       readOnly: true,
       input: { type: "object", properties: {} },
       run() {
@@ -920,62 +883,6 @@ const plugin: Plugin = {
   commands: {
     openStudio(ctx: CommandContext) {
       ctx.openPanel("studio");
-    },
-    rollPalette() {
-      const next = rollNextPalette(currentState, "auto");
-      applyPalette(currentState, next);
-      syncAllUi(currentState);
-    },
-    undoPalette() {
-      const prev = currentState.history.pop();
-      if (!prev) return;
-      currentState.paletteName = prev.name;
-      currentState.stops = prev.stops;
-      currentState.angles = prev.angles;
-      currentState.overlayEnabled = prev.overlayEnabled;
-      syncAllUi(currentState);
-    },
-    rollTheme() {
-      const pool = BUILTIN_THEMES.filter((t) => t.id !== "native" && t.id !== currentState.themeId);
-      const picked = pool[randInt(0, pool.length - 1)] ?? BUILTIN_THEMES[1];
-      currentState.themeId = picked.id;
-      syncAllUi(currentState);
-    },
-    toggleBreathe() {
-      currentState.breathe.enabled = !currentState.breathe.enabled;
-      syncAllUi(currentState);
-    },
-    toggleSeamless() {
-      currentState.seamless = !currentState.seamless;
-      syncAllUi(currentState);
-    },
-    toggleSyntax() {
-      currentState.syntaxMode = currentState.syntaxMode === "semantic" ? "palette" : "semantic";
-      syncAllUi(currentState);
-    },
-    rotateCorners() {
-      pushHistory(currentState);
-      const [a, b, c, d] = currentState.stops;
-      currentState.stops = [b, c, d, a];
-      syncAllUi(currentState);
-    },
-    toggleOverlay() {
-      pushHistory(currentState);
-      currentState.overlayEnabled = !currentState.overlayEnabled;
-      syncAllUi(currentState);
-    },
-    intensityUp() {
-      currentState.intensity = clampIntensity(currentState.intensity + 0.15);
-      syncAllUi(currentState);
-    },
-    intensityDown() {
-      currentState.intensity = clampIntensity(currentState.intensity - 0.15);
-      syncAllUi(currentState);
-    },
-    resetClassic() {
-      const classic = CURATED_PALETTES[0];
-      applyPalette(currentState, { name: classic.name, stops: classic.stops, angles: DEFAULT_ANGLES });
-      syncAllUi(currentState);
     },
   },
 

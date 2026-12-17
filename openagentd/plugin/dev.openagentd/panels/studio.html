@@ -559,20 +559,20 @@
         </div>
       </div>
       <div class="actions">
-        <button id="btnRoll" class="primary" title="Roll a random 4-color palette (Mod+Alt+Shift+G)">↻ Roll</button>
-        <button id="btnUndo" title="Previous palette (Mod+Alt+Shift+Z)">↶ Undo</button>
-        <button id="btnRotate" title="Swap corner colors (Mod+Alt+Shift+R)">⟳ Swap</button>
-        <button id="btnBreathe" title="Toggle Breathing Aurora preview (Mod+Alt+Shift+B)">
+        <button id="btnRoll" class="primary" title="Roll a random 4-color palette in Studio">↻ Roll</button>
+        <button id="btnUndo" title="Previous palette in Studio">↶ Undo</button>
+        <button id="btnRotate" title="Swap corner colors in Studio">⟳ Swap</button>
+        <button id="btnBreathe" title="Toggle Breathing Aurora preview in Studio">
           <span class="status-dot"></span> Breathe
         </button>
-        <button id="btnOverlay" title="Toggle Gradient Overlay On / Off (Mod+Alt+Shift+0)">Overlay: On</button>
+        <button id="btnOverlay" title="Toggle Gradient Overlay On / Off in Studio &amp; export">Overlay: On</button>
       </div>
     </div>
 
     <!-- Native OpenAgentd 4.1.0 Themes Notice -->
     <div class="notice live" id="hostNotice">
-      <span id="hostNoticeText">35 native Gradient themes (light + dark + 4-color wash) are installed in Settings → Appearance. Turn on Gradient wash there, or design &amp; export custom themes here.</span>
-      <span class="badge live" id="hostBadge">Native 4.1+ Themes</span>
+      <span id="hostNoticeText">36 native Gradient themes (6 core pairs + 30 curated &amp; single-color washes, including Pure Gray) are installed in Settings → Appearance. Enable Gradient wash there, or design &amp; export custom theme JSON here.</span>
+      <span class="badge live" id="hostBadge">36 Native 4.1+ Themes</span>
     </div>
 
     <!-- Live Interactive OpenAgentd Mini Preview -->
@@ -644,7 +644,7 @@
 
     <!-- Navigation Tabs -->
     <div class="tabs">
-      <button class="tab-btn active" data-tab="palettes">Palettes (30+)</button>
+      <button class="tab-btn active" data-tab="palettes">Palettes (31+)</button>
       <button class="tab-btn" data-tab="themes">Built-in Themes (12)</button>
       <button class="tab-btn" data-tab="components">Per-Panel (7)</button>
       <button class="tab-btn" data-tab="export">Export &amp; Shortcuts</button>
@@ -956,11 +956,11 @@
         const notice = document.getElementById("hostNotice");
         const noticeText = document.getElementById("hostNoticeText");
         const badge = document.getElementById("hostBadge");
-        const count = snapshot.shippedThemeCount || 35;
+        const count = snapshot.shippedThemeCount || 36;
         notice.classList.add("live");
         badge.className = "badge live";
         badge.textContent = `${count} Native 4.1+ Themes`;
-        noticeText.textContent = `${count} native Gradient themes (light + dark + 4-color wash) are available in Settings → Appearance. Enable Gradient wash there, or craft & export custom theme JSON here.`;
+        noticeText.textContent = `${count} native Gradient themes (6 core pairs + 30 curated & single-color washes, including Pure Gray) are in Settings → Appearance. Enable Gradient wash there, or craft & export custom theme JSON here.`;
 
         const pct = Math.round(st.intensity * 100);
         document.getElementById("intensitySlider").value = String(pct);
