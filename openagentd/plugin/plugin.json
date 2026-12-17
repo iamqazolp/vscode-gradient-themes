@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "gradient-themes",
-  "version": "1.0.0",
-  "description": "Soft gradients for OpenAgentd — 12 built-in themes, 30 curated 4-color palettes, live Gradient Studio, Breathing Aurora animations, per-panel controls, and gradient code syntax.",
+  "version": "1.1.0",
+  "description": "Soft 4-color gradients for OpenAgentd 4.1+ — 35 native light/dark themes with Gradient Wash (all 12 VSCode Gradient themes + 30 curated palettes), Gradient Studio, custom 4-stop builder, and theme JSON export.",
   "author": {
     "name": "iamqazolp",
     "url": "https://github.com/iamqazolp"
@@ -23,8 +23,48 @@
   "extensions": {
     "dev.openagentd": {
       "api": 2,
+      "engines": {
+        "openagentd": ">=4.1.0"
+      },
       "permissions": {},
       "contributes": {
+        "themes": [
+          { "id": "gradient-classic", "path": "themes/gradient-classic.json" },
+          { "id": "glacier", "path": "themes/glacier.json" },
+          { "id": "matcha-pine", "path": "themes/matcha-pine.json" },
+          { "id": "rose-berry", "path": "themes/rose-berry.json" },
+          { "id": "cream-espresso", "path": "themes/cream-espresso.json" },
+          { "id": "iris-plum", "path": "themes/iris-plum.json" },
+          { "id": "borealis", "path": "themes/borealis.json" },
+          { "id": "sakura", "path": "themes/sakura.json" },
+          { "id": "matcha-yuzu", "path": "themes/matcha-yuzu.json" },
+          { "id": "iris-dusk", "path": "themes/iris-dusk.json" },
+          { "id": "sunset-lagoon", "path": "themes/sunset-lagoon.json" },
+          { "id": "fjord", "path": "themes/fjord.json" },
+          { "id": "peach-sorbet", "path": "themes/peach-sorbet.json" },
+          { "id": "kyoto-autumn", "path": "themes/kyoto-autumn.json" },
+          { "id": "coral-reef", "path": "themes/coral-reef.json" },
+          { "id": "rose-champagne", "path": "themes/rose-champagne.json" },
+          { "id": "glacier-aurora", "path": "themes/glacier-aurora.json" },
+          { "id": "cafe-matcha", "path": "themes/cafe-matcha.json" },
+          { "id": "neon-pastel", "path": "themes/neon-pastel.json" },
+          { "id": "desert-sun", "path": "themes/desert-sun.json" },
+          { "id": "orchid", "path": "themes/orchid.json" },
+          { "id": "tokyo-neon", "path": "themes/tokyo-neon.json" },
+          { "id": "amalfi-citrus", "path": "themes/amalfi-citrus.json" },
+          { "id": "taro-milk-tea", "path": "themes/taro-milk-tea.json" },
+          { "id": "emerald", "path": "themes/emerald.json" },
+          { "id": "sangria", "path": "themes/sangria.json" },
+          { "id": "sunbeam", "path": "themes/sunbeam.json" },
+          { "id": "pure-cyan", "path": "themes/pure-cyan.json" },
+          { "id": "pure-peach", "path": "themes/pure-peach.json" },
+          { "id": "pure-indigo", "path": "themes/pure-indigo.json" },
+          { "id": "pure-rose", "path": "themes/pure-rose.json" },
+          { "id": "pure-blue", "path": "themes/pure-blue.json" },
+          { "id": "pure-matcha", "path": "themes/pure-matcha.json" },
+          { "id": "pure-honey", "path": "themes/pure-honey.json" },
+          { "id": "pure-violet", "path": "themes/pure-violet.json" }
+        ],
         "statusItems": [
           {
             "id": "roll",
@@ -137,6 +177,18 @@
             "keywords": ["gradient", "reset", "classic", "default"],
             "run": "resetClassic"
           }
+        ],
+        "keybindings": [
+          { "command": "open-studio", "key": "Mod+Alt+Shift+P" },
+          { "command": "roll-palette", "key": "Mod+Alt+Shift+G" },
+          { "command": "undo-palette", "key": "Mod+Alt+Shift+Z" },
+          { "command": "rotate-corners", "key": "Mod+Alt+Shift+R" },
+          { "command": "toggle-overlay", "key": "Mod+Alt+Shift+0" },
+          { "command": "toggle-breathe", "key": "Mod+Alt+Shift+B" },
+          { "command": "toggle-seamless", "key": "Mod+Alt+Shift+S" },
+          { "command": "toggle-syntax", "key": "Mod+Alt+Shift+C" },
+          { "command": "intensity-up", "key": "Mod+Alt+Shift+ArrowUp" },
+          { "command": "intensity-down", "key": "Mod+Alt+Shift+ArrowDown" }
         ]
       }
     }

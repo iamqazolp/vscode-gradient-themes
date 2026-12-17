@@ -6,7 +6,6 @@ import { join, resolve } from "node:path";
 const tmpDataDir = mkdtempSync(join(tmpdir(), "oa-gradient-themes-test-"));
 const emitted: Array<{ panel: string; event: string; payload: unknown }> = [];
 const statuses: Record<string, unknown> = {};
-const themeUpdates: unknown[] = [];
 
 mock.module("openagentd", () => ({
   defineTool: (t: unknown) => t,
@@ -34,16 +33,15 @@ mock.module("openagentd", () => ({
     setStatus: (id: string, opts: unknown) => {
       statuses[id] = opts;
     },
-    setTheme: (spec: unknown) => {
-      themeUpdates.push(spec);
-    },
   },
 }));
 
 const { CURATED_PALETTES, parseFourHexStops, rgbToHex, generateProceduralPalette } = await import(
   "../dev.openagentd/palettes.ts"
 );
-const { BUILTIN_THEMES } = await import("../dev.openagentd/themes.ts");
+const { BUILTIN_THEMES, PUBLIC_OPENAGENTD_TOKENS, buildAllShippedThemeFiles } = await import(
+  "../dev.openagentd/themes.ts"
+);
 const { default: plugin, COMPONENT_DEFS } = await import("../dev.openagentd/plugin.ts");
 
 function toolByName(name: string) {
@@ -61,8 +59,10 @@ const dummyCtx: any = {
   signal: { aborted: false, reason: null, addEventListener() {}, removeEventListener() {}, throwIfAborted() {} },
 };
 
-describe("gradient-themes OpenAgentd plugin", () => {
-  it("ships all 30 curated palettes and all 12 built-in themes + native", () => {
+const COLOR_RE = /^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\))$/;
+
+describe("gradient-themes OpenAgentd 4.1+ plugin", () => {
+  it("ships all 30 curated palettes, 12 built-in themes + native, and 35 native theme JSON files", () => {
     expect(CURATED_PALETTES.length).toBe(30);
     expect(BUILTIN_THEMES.length).toBe(13); // native + 12 built-in
     const lightCount = BUILTIN_THEMES.filter((t) => t.appearance === "light").length;
@@ -70,37 +70,95 @@ describe("gradient-themes OpenAgentd plugin", () => {
     expect(lightCount).toBe(6);
     expect(darkCount).toBe(6);
     expect(BUILTIN_THEMES[0].id).toBe("native");
+    expect(buildAllShippedThemeFiles().length).toBe(35);
   });
 
-  it("matches plugin.json manifest declarations against exported commands, panels, and statusItems", () => {
+  it("matches plugin.json manifest declarations for engines, themes, keybindings, commands, panels, and statusItems", () => {
     const root = resolve(import.meta.dir, "..");
     const manifest = JSON.parse(readFileSync(join(root, "plugin.json"), "utf8"));
     expect(manifest.name).toBe("gradient-themes");
-    expect(manifest.extensions["dev.openagentd"].api).toBe(2);
-    expect(manifest.extensions["dev.openagentd"].permissions).toEqual({});
+    const oa = manifest.extensions["dev.openagentd"];
+    expect(oa.api).toBe(2);
+    expect(oa.engines).toEqual({ openagentd: ">=4.1.0" });
+    expect(oa.permissions).toEqual({});
 
-    const contributes = manifest.extensions["dev.openagentd"].contributes;
+    const contributes = oa.contributes;
     const exportedCmds = Object.keys(plugin.commands ?? {});
     for (const cmd of contributes.commands) {
       expect(exportedCmds).toContain(cmd.run);
     }
+
     const panelIds = new Set(contributes.panels.map((p: any) => p.id));
     for (const panel of contributes.panels) {
       expect(existsSync(join(root, "dev.openagentd", panel.entry))).toBe(true);
     }
     expect(existsSync(join(root, "dev.openagentd", contributes.settings.entry))).toBe(true);
+
     const cmdIds = new Set(contributes.commands.map((c: any) => c.id));
     for (const item of contributes.statusItems) {
       if (item.command) expect(cmdIds.has(item.command)).toBe(true);
       if (item.panel) expect(panelIds.has(item.panel)).toBe(true);
     }
+
+    // Validate native 4.1.0 keybindings
+    expect(contributes.keybindings.length).toBe(10);
+    const seenKbCmds = new Set<string>();
+    for (const kb of contributes.keybindings) {
+      expect(cmdIds.has(kb.command)).toBe(true);
+      expect(seenKbCmds.has(kb.command)).toBe(false);
+      seenKbCmds.add(kb.command);
+      expect(kb.key.startsWith("Mod+")).toBe(true);
+    }
+
+    // Validate all 35 native 4.1.0 theme JSON files strictly against the 42 public tokens
+    expect(contributes.themes.length).toBe(35);
+    const seenThemeIds = new Set<string>();
+    for (const entry of contributes.themes) {
+      expect(seenThemeIds.has(entry.id)).toBe(false);
+      seenThemeIds.add(entry.id);
+      const filePath = join(root, "dev.openagentd", entry.path);
+      expect(existsSync(filePath)).toBe(true);
+      const parsed = JSON.parse(readFileSync(filePath, "utf8"));
+      expect(parsed.schema_version).toBe(1);
+      expect(typeof parsed.name).toBe("string");
+      expect(parsed.name.length).toBeGreaterThan(0);
+      expect(parsed.name.length).toBeLessThanOrEqual(60);
+
+      for (const polarity of ["light", "dark"] as const) {
+        const tokens = parsed[polarity];
+        expect(Object.keys(tokens).length).toBe(PUBLIC_OPENAGENTD_TOKENS.size);
+        for (const [key, val] of Object.entries(tokens)) {
+          expect(PUBLIC_OPENAGENTD_TOKENS.has(key)).toBe(true);
+          expect(typeof val).toBe("string");
+          expect(COLOR_RE.test(val as string)).toBe(true);
+        }
+      }
+
+      const wash = parsed.effects?.wash;
+      expect(wash).toBeTruthy();
+      expect(Array.isArray(wash.stops)).toBe(true);
+      expect(wash.stops.length).toBe(4);
+      for (const rgb of wash.stops) {
+        expect(rgb.length).toBe(3);
+        for (const ch of rgb) {
+          expect(ch).toBeGreaterThanOrEqual(0);
+          expect(ch).toBeLessThanOrEqual(255);
+        }
+      }
+      expect(wash.strength).toBeGreaterThanOrEqual(0.05);
+      expect(wash.strength).toBeLessThanOrEqual(1.0);
+    }
   });
 
-  it("initializes status chips, host theme bridge, and state persistence on load", () => {
+  it("uses only official OpenAgentd APIs (no ui.setTheme references)", () => {
+    const pluginSrc = readFileSync(resolve(import.meta.dir, "../dev.openagentd/plugin.ts"), "utf8");
+    expect(pluginSrc).not.toContain("setTheme");
+  });
+
+  it("initializes status chips and state persistence on load", () => {
     expect(statuses.roll).toBeTruthy();
     expect(statuses.breathe).toBeTruthy();
     expect(statuses.studio).toBeTruthy();
-    expect(themeUpdates.length).toBeGreaterThan(0);
     expect(existsSync(join(tmpDataDir, "state.json"))).toBe(true);
   });
 
@@ -110,6 +168,7 @@ describe("gradient-themes OpenAgentd plugin", () => {
     );
     expect(snap1.state.paletteName).toBe("Sakura");
     expect(snap1.state.overlayEnabled).toBe(true);
+    expect(snap1.shippedThemeCount).toBe(35);
 
     const beforeStops = snap1.state.stops;
     const rotated = JSON.parse((await toolByName("rotate_corners").run({}, dummyCtx)) as string);
@@ -191,7 +250,7 @@ describe("gradient-themes OpenAgentd plugin", () => {
     expect(resetComps.state.components.sidebar.customPalette).toBeNull();
   });
 
-  it("supports custom palettes, favorites, hide/restore, CSS export, commands, and dispose", async () => {
+  it("supports custom palettes, favorites, hide/restore, OpenAgentd 4.1+ theme JSON export, CSS export, and commands", async () => {
     const saved = JSON.parse(
       (await toolByName("manage_palettes").run(
         { action: "save_custom", name: "Aurora Test", colors: "#FF0055 #FFAA00 #00CC88 #0088FF" },
@@ -218,6 +277,17 @@ describe("gradient-themes OpenAgentd plugin", () => {
     );
     expect(restored.state.removedPalettes).toEqual([]);
 
+    const exportedTheme = JSON.parse(
+      (await toolByName("export_theme_json").run({ name: "My Custom Aurora" }, dummyCtx)) as string
+    );
+    expect(exportedTheme.schema_version).toBe(1);
+    expect(exportedTheme.name).toBe("My Custom Aurora");
+    expect(Object.keys(exportedTheme.light).every((k) => PUBLIC_OPENAGENTD_TOKENS.has(k))).toBe(true);
+    expect(Object.keys(exportedTheme.dark).every((k) => PUBLIC_OPENAGENTD_TOKENS.has(k))).toBe(true);
+    expect(exportedTheme.effects.wash.stops.length).toBe(4);
+    expect(exportedTheme.effects.wash.strength).toBeGreaterThanOrEqual(0.05);
+    expect(exportedTheme.effects.wash.strength).toBeLessThanOrEqual(1.0);
+
     const css = (await toolByName("export_css").run({}, dummyCtx)) as string;
     expect(css).toContain(":root {");
     expect(css).toContain("--g-workbench-mesh:");
@@ -243,12 +313,11 @@ describe("gradient-themes OpenAgentd plugin", () => {
     plugin.commands!.rollTheme(cmdCtx);
     plugin.commands!.resetClassic(cmdCtx);
     expect(openedPanels).toEqual(["studio"]);
-    expect(themeUpdates.length).toBeGreaterThanOrEqual(10);
+    expect(emitted.length).toBeGreaterThan(0);
 
     expect(parseFourHexStops("#EA4335 #FBBC04 #34A853 #4285F4")?.length).toBe(4);
     expect(generateProceduralPalette().stops.length).toBe(4);
 
     await plugin.dispose?.();
-    expect(themeUpdates[themeUpdates.length - 1]).toBeNull();
   });
 });

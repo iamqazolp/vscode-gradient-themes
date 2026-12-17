@@ -27,7 +27,12 @@ import {
   type PaletteDef,
   type RgbTuple,
 } from "./palettes.ts";
-import { BUILTIN_THEMES, findThemeByIdOrLabel } from "./themes.ts";
+import {
+  BUILTIN_THEMES,
+  buildAllShippedThemeFiles,
+  buildOpenAgentdThemeFile,
+  findThemeByIdOrLabel,
+} from "./themes.ts";
 import { exportOpenAgentdCss } from "./css-export.ts";
 
 export type ComponentKey =
@@ -88,19 +93,6 @@ export interface GradientState {
   components: Record<ComponentKey, ComponentConfig>;
   history: HistoryEntry[];
 }
-
-const DEFAULT_SHORTCUTS: Record<string, string> = {
-  "Alt+Shift+P": "open-studio",
-  "Alt+Shift+G": "roll-palette",
-  "Alt+Shift+Z": "undo-palette",
-  "Alt+Shift+R": "rotate-corners",
-  "Alt+Shift+0": "toggle-overlay",
-  "Alt+Shift+B": "toggle-breathe",
-  "Alt+Shift+S": "toggle-seamless",
-  "Alt+Shift+C": "toggle-syntax",
-  "Alt+Shift+ArrowUp": "intensity-up",
-  "Alt+Shift+ArrowDown": "intensity-down",
-};
 
 function defaultComponents(): Record<ComponentKey, ComponentConfig> {
   return {
@@ -335,61 +327,50 @@ function pushHistory(state: GradientState): void {
   if (state.history.length > 30) state.history.shift();
 }
 
-export function buildHostThemePayload(state: GradientState): Json {
-  const theme = BUILTIN_THEMES.find((t) => t.id === state.themeId) ?? BUILTIN_THEMES[0];
-  const pool = getAllAvailablePalettes(state);
-  const favSet = new Set(state.favorites);
-  const morphSource = state.favOnly && favSet.size > 0
-    ? pool.filter((p) => favSet.has(p.name))
-    : pool;
+const SHIPPED_THEME_COUNT = buildAllShippedThemeFiles().length;
 
-  const componentsPayload: Record<string, Json> = {};
-  for (const def of COMPONENT_DEFS) {
-    const c = state.components[def.key];
-    componentsPayload[def.key] = {
-      enabled: c.enabled,
-      customStops: c.customPalette ? (c.customPalette.stops as unknown as Json) : null,
-      customName: c.customPalette ? c.customPalette.name : null,
-    };
-  }
+const THEME_PAIR_FOR_BASE: Record<string, { light: string; dark: string }> = {
+  native: { light: "gradient-light", dark: "gradient-dark" },
+  "gradient-light": { light: "gradient-light", dark: "gradient-dark" },
+  "gradient-dark": { light: "gradient-light", dark: "gradient-dark" },
+  "glacier-light": { light: "glacier-light", dark: "glacier-dark" },
+  "glacier-dark": { light: "glacier-light", dark: "glacier-dark" },
+  "matcha-light": { light: "matcha-light", dark: "pine-dark" },
+  "pine-dark": { light: "matcha-light", dark: "pine-dark" },
+  "rose-light": { light: "rose-light", dark: "berry-dark" },
+  "berry-dark": { light: "rose-light", dark: "berry-dark" },
+  "cream-light": { light: "cream-light", dark: "espresso-dark" },
+  "espresso-dark": { light: "cream-light", dark: "espresso-dark" },
+  "iris-light": { light: "iris-light", dark: "plum-dark" },
+  "plum-dark": { light: "iris-light", dark: "plum-dark" },
+};
 
-  return {
-    appearance: theme.appearance,
-    themeId: theme.id,
-    themeLabel: theme.label,
-    tokens: theme.tokens as unknown as Json,
-    gradient: {
-      enabled: state.overlayEnabled,
-      paletteName: state.paletteName,
-      stops: state.stops as unknown as Json,
-      angles: state.angles as unknown as Json,
-      intensity: state.intensity,
-      seamless: state.seamless,
-      syntaxMode: state.syntaxMode,
-      breathe: {
-        enabled: state.breathe.enabled,
-        wave: state.breathe.wave,
-        pulse: state.breathe.pulse,
-        shimmer: state.breathe.shimmer,
-        morph: state.breathe.morph,
-        speedPct: state.breathe.speedPct,
-        morphPool: morphSource.map((p) => ({
-          name: p.name,
-          stops: p.stops as unknown as Json,
-        })),
-      },
-      components: componentsPayload,
-    },
-    shortcuts: DEFAULT_SHORTCUTS,
-  };
+export function exportOpenAgentdThemeJson(state: GradientState, customName?: string): string {
+  const pair = THEME_PAIR_FOR_BASE[state.themeId] ?? THEME_PAIR_FOR_BASE.native;
+  const activeTheme = BUILTIN_THEMES.find((t) => t.id === state.themeId) ?? BUILTIN_THEMES[0];
+  const baseLabel =
+    customName && customName.trim()
+      ? customName.trim()
+      : activeTheme.id === "native"
+      ? `Gradient — ${state.paletteName}`
+      : `${activeTheme.label} · ${state.paletteName}`;
+  const themeFile = buildOpenAgentdThemeFile({
+    name: baseLabel,
+    lightBaseId: pair.light,
+    darkBaseId: pair.dark,
+    stops: state.stops,
+    intensity: state.intensity,
+    overlayEnabled: state.overlayEnabled,
+    syntaxMode: state.syntaxMode,
+  });
+  return JSON.stringify(themeFile, null, 2);
 }
 
 export function buildSnapshot(state: GradientState): Json {
-  const hostThemeSupported = typeof (ui as Record<string, unknown>)?.setTheme === "function";
   const allPalettes = getAllAvailablePalettes(state);
   const activeTheme = BUILTIN_THEMES.find((t) => t.id === state.themeId) ?? BUILTIN_THEMES[0];
   return {
-    hostThemeSupported,
+    shippedThemeCount: SHIPPED_THEME_COUNT,
     state: state as unknown as Json,
     activeTheme: {
       id: activeTheme.id,
@@ -417,15 +398,15 @@ export function buildSnapshot(state: GradientState): Json {
     })),
     components: COMPONENT_DEFS as unknown as Json,
     shortcuts: [
-      { keys: "Alt+Shift+P", label: "Open Gradient Studio" },
-      { keys: "Alt+Shift+G", label: "Roll Random Palette" },
-      { keys: "Alt+Shift+Z", label: "Previous Palette (Undo)" },
-      { keys: "Alt+Shift+B", label: "Toggle Breathing Aurora" },
-      { keys: "Alt+Shift+S", label: "Seamless / Per-Panel" },
-      { keys: "Alt+Shift+C", label: "Code Syntax Mode" },
-      { keys: "Alt+Shift+R", label: "Swap Corner Colors" },
-      { keys: "Alt+Shift+Up / Down", label: "Intensity ±15%" },
-      { keys: "Alt+Shift+0", label: "Toggle Overlay On / Off" },
+      { keys: "Mod+Alt+Shift+P", label: "Open Gradient Studio" },
+      { keys: "Mod+Alt+Shift+G", label: "Roll Random Palette" },
+      { keys: "Mod+Alt+Shift+Z", label: "Previous Palette (Undo)" },
+      { keys: "Mod+Alt+Shift+B", label: "Toggle Breathing Aurora" },
+      { keys: "Mod+Alt+Shift+S", label: "Seamless / Per-Panel" },
+      { keys: "Mod+Alt+Shift+C", label: "Code Syntax Mode" },
+      { keys: "Mod+Alt+Shift+R", label: "Swap Corner Colors" },
+      { keys: "Mod+Alt+Shift+ArrowUp / ArrowDown", label: "Intensity ±15%" },
+      { keys: "Mod+Alt+Shift+0", label: "Toggle Overlay On / Off" },
     ],
   };
 }
@@ -463,16 +444,6 @@ function syncAllUi(state: GradientState): void {
     });
   } catch (err) {
     log.debug("gradient-themes: setStatus skipped", String(err));
-  }
-
-  // Push declarative host theme state when OpenAgentd supports `ui.setTheme`.
-  const uiAny = ui as unknown as { setTheme?: (spec: Json | null) => void };
-  if (typeof uiAny?.setTheme === "function") {
-    try {
-      uiAny.setTheme(buildHostThemePayload(state));
-    } catch (err) {
-      log.warn("gradient-themes: ui.setTheme failed", String(err));
-    }
   }
 
   // Live-update any open Gradient Studio dock/page/settings frames.
@@ -920,6 +891,22 @@ const plugin: Plugin = {
     }),
 
     defineTool({
+      name: "export_theme_json",
+      description: "Export the current Gradient Studio configuration as an official OpenAgentd 4.1.0 theme file (schema_version: 1 with light/dark tokens and effects.wash) ready to drop into ~/.config/openagentd/themes/.",
+      readOnly: true,
+      input: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "Optional display name for the exported OpenAgentd theme (max 60 characters)." },
+        },
+      },
+      run(args: Record<string, unknown>) {
+        const name = typeof args.name === "string" ? args.name : undefined;
+        return exportOpenAgentdThemeJson(currentState, name);
+      },
+    }),
+
+    defineTool({
       name: "export_css",
       description: "Export the current Gradient Theme and 4-color wash as standalone OpenAgentd CSS custom properties.",
       readOnly: true,
@@ -992,14 +979,7 @@ const plugin: Plugin = {
     },
   },
 
-  dispose() {
-    const uiAny = ui as unknown as { setTheme?: (spec: Json | null) => void };
-    if (typeof uiAny?.setTheme === "function") {
-      try {
-        uiAny.setTheme(null);
-      } catch (_) {}
-    }
-  },
+  dispose() {},
 };
 
 export default plugin;

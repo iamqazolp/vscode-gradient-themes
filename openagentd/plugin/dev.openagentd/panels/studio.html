@@ -559,20 +559,20 @@
         </div>
       </div>
       <div class="actions">
-        <button id="btnRoll" class="primary" title="Roll a random 4-color palette (Alt+Shift+G)">↻ Roll</button>
-        <button id="btnUndo" title="Previous palette (Alt+Shift+Z)">↶ Undo</button>
-        <button id="btnRotate" title="Swap corner colors (Alt+Shift+R)">⟳ Swap</button>
-        <button id="btnBreathe" title="Toggle Breathing Aurora (Alt+Shift+B)">
+        <button id="btnRoll" class="primary" title="Roll a random 4-color palette (Mod+Alt+Shift+G)">↻ Roll</button>
+        <button id="btnUndo" title="Previous palette (Mod+Alt+Shift+Z)">↶ Undo</button>
+        <button id="btnRotate" title="Swap corner colors (Mod+Alt+Shift+R)">⟳ Swap</button>
+        <button id="btnBreathe" title="Toggle Breathing Aurora preview (Mod+Alt+Shift+B)">
           <span class="status-dot"></span> Breathe
         </button>
-        <button id="btnOverlay" title="Toggle Gradient Overlay On / Off (Alt+Shift+0)">Overlay: On</button>
+        <button id="btnOverlay" title="Toggle Gradient Overlay On / Off (Mod+Alt+Shift+0)">Overlay: On</button>
       </div>
     </div>
 
-    <!-- Host Live Theme Status -->
-    <div class="notice" id="hostNotice">
-      <span id="hostNoticeText">Checking OpenAgentd live theme bridge…</span>
-      <span class="badge" id="hostBadge">…</span>
+    <!-- Native OpenAgentd 4.1.0 Themes Notice -->
+    <div class="notice live" id="hostNotice">
+      <span id="hostNoticeText">35 native Gradient themes (light + dark + 4-color wash) are installed in Settings → Appearance. Turn on Gradient wash there, or design &amp; export custom themes here.</span>
+      <span class="badge live" id="hostBadge">Native 4.1+ Themes</span>
     </div>
 
     <!-- Live Interactive OpenAgentd Mini Preview -->
@@ -720,18 +720,30 @@
       <div class="comp-list" id="compList"></div>
     </section>
 
-    <!-- TAB 4: Export CSS & Shortcuts -->
+    <!-- TAB 4: Export Theme JSON, CSS & Shortcuts -->
     <section class="card hidden" id="tab-export">
       <div class="row">
-        <strong style="font-size:12.5px;">Keyboard Shortcuts</strong>
+        <strong style="font-size:12.5px;">Keyboard Shortcuts (Rebindable in OpenAgentd Settings)</strong>
       </div>
       <table class="shortcut-table" id="shortcutTable"></table>
+
+      <div class="row" style="margin-top:6px;">
+        <div>
+          <strong style="font-size:12.5px;">OpenAgentd 4.1.0 Theme JSON Export</strong>
+          <div style="font-size:11px;color:var(--muted);">Drop into <code>~/.config/openagentd/themes/&lt;name&gt;.json</code> to add any custom 4-color gradient to Settings → Appearance.</div>
+        </div>
+        <div class="chip-group">
+          <button id="btnRefreshThemeJson">Refresh</button>
+          <button id="btnCopyThemeJson" class="primary">Copy Theme JSON</button>
+        </div>
+      </div>
+      <pre class="css-box" id="themeJsonExportBox">Click Refresh to generate OpenAgentd theme JSON…</pre>
 
       <div class="row" style="margin-top:6px;">
         <strong style="font-size:12.5px;">Standalone OpenAgentd CSS Export</strong>
         <div class="chip-group">
           <button id="btnRefreshCss">Refresh</button>
-          <button id="btnCopyCss" class="primary">Copy CSS</button>
+          <button id="btnCopyCss">Copy CSS</button>
         </div>
       </div>
       <pre class="css-box" id="cssExportBox">Click Refresh to generate CSS…</pre>
@@ -944,17 +956,11 @@
         const notice = document.getElementById("hostNotice");
         const noticeText = document.getElementById("hostNoticeText");
         const badge = document.getElementById("hostBadge");
-        if (snapshot.hostThemeSupported) {
-          notice.classList.add("live");
-          badge.className = "badge live";
-          badge.textContent = "Live Host Theme Active";
-          noticeText.textContent = "Changes apply live across your entire OpenAgentd window.";
-        } else {
-          notice.classList.remove("live");
-          badge.className = "badge preview";
-          badge.textContent = "Studio Preview Mode";
-          noticeText.textContent = "This OpenAgentd build has not enabled the Plugin Theme API yet — preview live here or export CSS in the Export tab.";
-        }
+        const count = snapshot.shippedThemeCount || 35;
+        notice.classList.add("live");
+        badge.className = "badge live";
+        badge.textContent = `${count} Native 4.1+ Themes`;
+        noticeText.textContent = `${count} native Gradient themes (light + dark + 4-color wash) are available in Settings → Appearance. Enable Gradient wash there, or craft & export custom theme JSON here.`;
 
         const pct = Math.round(st.intensity * 100);
         document.getElementById("intensitySlider").value = String(pct);
@@ -1188,6 +1194,15 @@
         }
       }
 
+      async function refreshThemeJsonExport() {
+        try {
+          const json = await callTool("export_theme_json", {});
+          document.getElementById("themeJsonExportBox").textContent = json;
+        } catch (err) {
+          document.getElementById("themeJsonExportBox").textContent = `Error: ${err.message || err}`;
+        }
+      }
+
       async function refreshCssExport() {
         try {
           const css = await callTool("export_css", {});
@@ -1205,7 +1220,10 @@
         ["palettes", "themes", "components", "export"].forEach((id) => {
           document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== tab);
         });
-        if (tab === "export") void refreshCssExport();
+        if (tab === "export") {
+          void refreshThemeJsonExport();
+          void refreshCssExport();
+        }
       }
 
       // Wire events
@@ -1317,6 +1335,17 @@
         runAndRender("manage_palettes", { action: "save_custom", name, stops }, "Saved custom palette");
       });
 
+      document.getElementById("btnRefreshThemeJson").addEventListener("click", refreshThemeJsonExport);
+      document.getElementById("btnCopyThemeJson").addEventListener("click", async () => {
+        const text = document.getElementById("themeJsonExportBox").textContent || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("Copied OpenAgentd theme JSON to clipboard");
+        } catch {
+          showToast("Select and copy the theme JSON block manually");
+        }
+      });
+
       document.getElementById("btnRefreshCss").addEventListener("click", refreshCssExport);
       document.getElementById("btnCopyCss").addEventListener("click", async () => {
         const text = document.getElementById("cssExportBox").textContent || "";
@@ -1333,7 +1362,7 @@
         try {
           const init = await rpc("ui/initialize", {
             protocolVersion: "2026-01-26",
-            appInfo: { name: "gradient-themes", version: "1.0.0" },
+            appInfo: { name: "gradient-themes", version: "1.1.0" },
             appCapabilities: {},
           });
           if (init && init.hostContext && init.hostContext.theme) {
