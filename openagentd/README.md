@@ -6,7 +6,7 @@ This folder brings **VSCode Gradient Themes** to [**OpenAgentd 4.1.0+**](https:/
 
 | Path | Purpose |
 | :--- | :--- |
-| [`plugin/`](./plugin/) | Complete, sandboxed OpenAgentd Plugin API v2 bundle (`gradient-themes`) with **zero extra permissions**, shipping **36 zero-warning WCAG AA `schema_version: 1` theme JSON files** (`dev.openagentd/themes/*.json`), **Gradient Studio** dock/page/settings panel, `open-studio` command + shortcut (`Mod+Alt+Shift+P`), 13 MCP tools (including `export_theme_json`), and the `gradient-themes` Agent Skill. |
+| [`plugin/`](./plugin/) | Complete, sandboxed OpenAgentd Plugin API v2 bundle (`gradient-themes`) with **zero extra permissions**, shipping **36 zero-warning WCAG AA `schema_version: 1` theme JSON files** (`dev.openagentd/themes/*.json`), a lean single-screen **Gradient Studio** custom theme builder panel, `open-studio` command + shortcut (`Mod+Alt+Shift+P`), 7 focused MCP tools (including `export_theme_json`), and the `gradient-themes` Agent Skill. |
 | [`marketplace/gradient-themes.json`](./marketplace/gradient-themes.json) | Marketplace entry for [`openagentd/plugins`](https://github.com/openagentd/plugins) (`marketplace/plugins/gradient-themes.json`), targeting `min_app: "4.1.0"`. |
 
 ---

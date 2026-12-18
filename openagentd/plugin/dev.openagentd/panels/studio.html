@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Gradient Studio — OpenAgentd Custom Theme Builder</title>
+  <title>Gradient Studio — Custom Theme Exporter</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -19,7 +19,6 @@
       --accent-fg: #ffffff;
       --pill-bg: rgba(28, 23, 18, 0.055);
       --pill-hover: rgba(28, 23, 18, 0.1);
-      --ok: #15803d;
       --radius: 10px;
       --radius-sm: 7px;
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -39,7 +38,6 @@
       --accent-fg: #0b0f17;
       --pill-bg: rgba(245, 235, 216, 0.07);
       --pill-hover: rgba(245, 235, 216, 0.13);
-      --ok: #4ade80;
     }
 
     * { box-sizing: border-box; }
@@ -53,57 +51,34 @@
     }
 
     .app {
-      max-width: 920px;
+      max-width: 780px;
       margin: 0 auto;
-      padding: 14px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
     }
 
-    /* Header */
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-width: 0;
-    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .brand-dot {
-      width: 24px;
-      height: 24px;
-      border-radius: 7px;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
       flex-shrink: 0;
-      background: linear-gradient(135deg, #ea4335, #fbbc04, #34a853, #4285f4);
       box-shadow: inset 0 0 0 1px rgba(255,255,255,0.28);
     }
-    .brand h1 {
-      margin: 0;
-      font-size: 14px;
-      font-weight: 650;
-      letter-spacing: -0.01em;
-    }
-    .brand-sub {
-      font-size: 11px;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .brand h1 { margin: 0; font-size: 13.5px; font-weight: 650; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .actions { display: flex; gap: 5px; flex-wrap: wrap; }
 
-    button {
+    button, select {
       font: inherit;
       color: var(--text);
       background: var(--pill-bg);
@@ -113,88 +88,60 @@
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
     }
-    button:hover:not(:disabled) {
+    button:hover:not(:disabled), select:hover {
       background: var(--pill-hover);
       border-color: var(--border);
     }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.primary {
       background: var(--accent);
       color: var(--accent-fg);
       border-color: transparent;
     }
-    button.primary:hover:not(:disabled) { opacity: 0.9; background: var(--accent); }
+    button.primary:hover { opacity: 0.9; background: var(--accent); }
     button.active {
       border-color: var(--accent);
       background: color-mix(in srgb, var(--accent) 14%, transparent);
     }
 
-    /* Info Notice */
-    .notice {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 8px 11px;
+    .tip {
+      padding: 7px 10px;
       border-radius: var(--radius-sm);
-      border: 1px solid color-mix(in srgb, var(--ok) 38%, var(--border));
+      border: 1px solid var(--border-soft);
       background: var(--bg-sub);
       font-size: 11.5px;
       color: var(--text-2);
     }
-    .notice code {
+    .tip code {
       font-family: var(--mono);
       font-size: 10.5px;
       padding: 1px 4px;
       border-radius: 4px;
       background: var(--pill-bg);
     }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      font-size: 10.5px;
-      font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: var(--pill-bg);
-      color: var(--ok);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
 
-    /* Live OpenAgentd Mini Preview (faithful 135deg wash + 1px gradient frame) */
+    /* Preview */
     .preview-card {
       border-radius: var(--radius);
       border: 1px solid var(--border);
       overflow: hidden;
       position: relative;
       isolation: isolate;
-      transition: background-color 150ms ease;
     }
-    .preview-mesh {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-    }
+    .preview-mesh { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
     .preview-shell {
       position: relative;
       z-index: 1;
       display: grid;
-      grid-template-columns: 104px 1fr 92px;
-      grid-template-rows: 28px 1fr;
+      grid-template-columns: 92px 1fr 78px;
+      grid-template-rows: 26px 1fr;
       gap: 6px;
       padding: 6px;
-      min-height: 152px;
-      font-size: 11px;
+      min-height: 132px;
+      font-size: 10.5px;
     }
-    @media (max-width: 480px) {
-      .preview-shell { grid-template-columns: 82px 1fr; }
+    @media (max-width: 440px) {
+      .preview-shell { grid-template-columns: 74px 1fr; }
       .pv-dock { display: none !important; }
     }
     .pv-bar {
@@ -202,149 +149,63 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 6px;
-      font-size: 10.5px;
-      gap: 8px;
+      padding: 0 4px;
+      gap: 6px;
     }
-    .pv-dots { display: flex; gap: 5px; }
-    .pv-dots span { width: 8px; height: 8px; border-radius: 50%; opacity: 0.78; }
+    .pv-dots { display: flex; gap: 4px; }
+    .pv-dots span { width: 7px; height: 7px; border-radius: 50%; opacity: 0.8; }
     .pv-panel {
       border-radius: 8px;
       border: 1px solid var(--pv-border, rgba(128,128,128,0.22));
-      padding: 7px;
+      padding: 6px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 4px;
       min-width: 0;
-      overflow: hidden;
     }
-    .pv-item {
-      padding: 3px 6px;
-      border-radius: 5px;
-      font-size: 10px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .pv-item { padding: 2px 5px; border-radius: 4px; font-size: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pv-code {
       font-family: var(--mono);
-      font-size: 10px;
-      line-height: 1.45;
-      padding: 5px 7px;
-      border-radius: 6px;
-      border: 1px solid var(--pv-border, rgba(128,128,128,0.2));
+      font-size: 9.5px;
+      padding: 4px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--pv-border, rgba(128,128,128,0.18));
       overflow: hidden;
     }
     .pv-composer {
       margin-top: auto;
-      padding: 4px 7px;
-      border-radius: 7px;
-      font-size: 10px;
-      border: 1px solid var(--pv-border, rgba(128,128,128,0.25));
-      opacity: 0.92;
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 9.5px;
+      border: 1px solid var(--pv-border, rgba(128,128,128,0.22));
     }
-    .pv-mode-btn {
-      padding: 2px 7px;
-      font-size: 10px;
-      border-radius: 999px;
-    }
+    .pv-mode-btn { padding: 2px 7px; font-size: 10px; border-radius: 999px; }
 
-    /* Controls Card */
+    /* Builder Card */
     .card {
       background: var(--card);
       border: 1px solid var(--border-soft);
       border-radius: var(--radius);
-      padding: 11px 12px;
+      padding: 10px 11px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
     }
-    .row {
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 7px; flex-wrap: wrap; }
+    .stop-pickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    @media (max-width: 440px) { .stop-pickers { grid-template-columns: repeat(2, 1fr); } }
+    .stop-box {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .slider-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      width: 100%;
-    }
-    .slider-row label {
-      font-size: 11.5px;
-      color: var(--text-2);
-      min-width: 92px;
-      font-weight: 500;
-    }
-    .slider-row input[type="range"] {
-      flex: 1;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-    .slider-val {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--muted);
-      min-width: 44px;
-      text-align: right;
-    }
-
-    .chip-group {
-      display: flex;
-      flex-wrap: wrap;
       gap: 5px;
-    }
-
-    .install-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 7px 9px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-soft);
       background: var(--bg);
-      flex-wrap: wrap;
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 4px 6px;
     }
-    .install-path {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--text-2);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+    .stop-box input[type="color"] { width: 20px; height: 20px; border: none; padding: 0; background: transparent; cursor: pointer; }
+    .stop-box span { font-family: var(--mono); font-size: 10.5px; color: var(--text-2); }
 
-    /* Tabs */
-    .tabs {
-      display: flex;
-      gap: 4px;
-      border-bottom: 1px solid var(--border-soft);
-      padding-bottom: 6px;
-      overflow-x: auto;
-    }
-    .tab-btn {
-      background: transparent;
-      border-color: transparent;
-      color: var(--muted);
-      padding: 5px 10px;
-    }
-    .tab-btn.active {
-      color: var(--text);
-      background: var(--pill-bg);
-      border-color: var(--border-soft);
-    }
-
-    /* Inputs & Palette Grid */
-    .toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
     input[type="text"], input[type="search"] {
       font: inherit;
       font-size: 12px;
@@ -355,161 +216,59 @@
       padding: 5px 8px;
       outline: none;
     }
-    input[type="text"]:focus, input[type="search"]:focus {
-      border-color: var(--accent);
+    input[type="text"]:focus, input[type="search"]:focus { border-color: var(--accent); }
+    .slider-row { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; }
+    .slider-row label { font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    .slider-val { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 36px; text-align: right; }
+
+    .install-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--bg);
+      flex-wrap: wrap;
+    }
+    .install-path { font-family: var(--mono); font-size: 11px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    details summary { cursor: pointer; font-size: 11.5px; color: var(--muted); user-select: none; }
+    pre.json-box {
+      margin: 6px 0 0;
+      padding: 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--bg);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
     }
 
+    /* Compact Preset Swatches */
     .palette-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 7px;
+      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      gap: 6px;
     }
     .palette-item {
       border: 1px solid var(--border-soft);
       border-radius: var(--radius-sm);
       background: var(--bg);
-      padding: 6px;
+      padding: 5px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
-      gap: 5px;
-      transition: border-color 120ms ease;
-    }
-    .palette-item:hover { border-color: var(--border); }
-    .palette-item.selected {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
-    }
-    .swatch {
-      height: 22px;
-      border-radius: 5px;
-      border: 1px solid rgba(128,128,128,0.16);
-    }
-    .palette-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
       gap: 4px;
     }
-    .palette-name {
-      font-size: 11.5px;
-      font-weight: 550;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .mini-icon-btn {
-      padding: 2px 4px;
-      border: none;
-      background: transparent;
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .mini-icon-btn:hover { color: var(--text); background: var(--pill-bg); }
-    .mini-icon-btn.fav { color: #eab308; }
-
-    /* Custom 4-Stop Builder */
-    .builder {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border-soft);
-    }
-    .stop-pickers {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-    }
-    @media (max-width: 440px) {
-      .stop-pickers { grid-template-columns: repeat(2, 1fr); }
-    }
-    .stop-box {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      background: var(--bg);
-      border: 1px solid var(--border-soft);
-      border-radius: var(--radius-sm);
-      padding: 4px 6px;
-    }
-    .stop-box input[type="color"] {
-      width: 22px;
-      height: 22px;
-      border: none;
-      padding: 0;
-      background: transparent;
-      cursor: pointer;
-    }
-    .stop-box span {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      color: var(--text-2);
-    }
-
-    /* Base Themes Grid */
-    .theme-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 8px;
-    }
-    .theme-card {
-      border: 1px solid var(--border-soft);
-      border-radius: var(--radius-sm);
-      background: var(--bg);
-      padding: 8px;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .theme-card:hover { border-color: var(--border); }
-    .theme-card.selected {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
-    }
-    .theme-bars {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      height: 18px;
-      border-radius: 4px;
-      overflow: hidden;
-      border: 1px solid rgba(128,128,128,0.18);
-    }
-    .theme-title { font-size: 12px; font-weight: 600; }
-    .theme-desc { font-size: 11px; color: var(--muted); }
-
-    /* Export & Shortcuts */
-    .shortcut-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-    }
-    .shortcut-table td {
-      padding: 5px 6px;
-      border-bottom: 1px solid var(--border-soft);
-    }
-    kbd {
-      font-family: var(--mono);
-      font-size: 11px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-    }
-    pre.code-box {
-      margin: 0;
-      padding: 9px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-soft);
-      background: var(--bg);
-      font-family: var(--mono);
-      font-size: 11px;
-      max-height: 210px;
-      overflow: auto;
-      white-space: pre-wrap;
-      word-break: break-all;
-    }
+    .palette-item:hover { border-color: var(--border); }
+    .palette-item.selected { border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+    .swatch { height: 18px; border-radius: 4px; border: 1px solid rgba(128,128,128,0.16); }
+    .palette-name { font-size: 11px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .toast {
       position: fixed;
@@ -528,37 +287,30 @@
       z-index: 99;
     }
     .toast.show { opacity: 0.94; transform: translateY(0); }
-    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="app">
-    <!-- Header & Quick Actions -->
     <div class="header">
       <div class="brand">
         <div class="brand-dot" id="brandDot"></div>
         <div>
-          <h1>Gradient Studio</h1>
-          <div class="brand-sub" id="subtitle">Custom Theme Builder for OpenAgentd 4.1+</div>
+          <h1>Gradient Theme Builder</h1>
+          <div class="brand-sub" id="subtitle">Craft &amp; export custom OpenAgentd 4.1+ theme JSON</div>
         </div>
       </div>
       <div class="actions">
-        <button id="btnRoll" title="Roll a random 4-color palette">↻ Roll</button>
-        <button id="btnUndo" title="Revert to previous palette">↶ Undo</button>
-        <button id="btnRotate" title="Rotate the 4 gradient stops">⟳ Swap</button>
-        <button id="btnQuickCopyJson" class="primary" title="Copy ready-to-install OpenAgentd 4.1+ theme JSON">Copy Theme JSON</button>
+        <button id="btnRoll" title="Roll a random 4-color gradient">↻ Roll</button>
+        <button id="btnRotate" title="Rotate corner stops">⟳ Swap</button>
+        <button id="btnCopyJson" class="primary">Copy Theme JSON</button>
       </div>
     </div>
 
-    <!-- Honest Sandbox Explanation + How to Apply -->
-    <div class="notice">
-      <span>
-        <strong id="shippedCountLabel">36 native Gradient themes</strong> (including Pure Gray) are ready in <strong>Settings → Appearance</strong> — pick one there and turn on <strong>Gradient wash</strong>. OpenAgentd sandboxes plugin panels, so use this Studio to design &amp; export custom themes into <code>~/.config/openagentd/themes/</code>.
-      </span>
-      <span class="badge">Theme Builder</span>
+    <div class="tip">
+      All <strong id="shippedCount">36</strong> built-in themes (including <strong>Pure Gray</strong>) live in <strong>Settings → Appearance</strong>. Use this builder to make a custom 4-stop theme and save it into <code>~/.config/openagentd/themes/</code>.
     </div>
 
-    <!-- Faithful OpenAgentd 4.1+ Live Preview (Sidebar + Chat + Right Dock) -->
+    <!-- Faithful Light/Dark Mini Preview -->
     <div class="preview-card" id="previewCard">
       <div class="preview-mesh" id="previewMesh"></div>
       <div class="preview-shell">
@@ -569,145 +321,73 @@
             <span style="background:#22c55e"></span>
           </div>
           <span id="pvTitle">Gradient — Gradient Classic</span>
-          <button id="btnPreviewPolarity" class="pv-mode-btn" type="button" title="Toggle Light / Dark preview">Preview: Light</button>
+          <button id="btnPreviewPolarity" class="pv-mode-btn" type="button">Light</button>
         </div>
         <div class="pv-panel" id="pvSidebar">
           <div class="pv-item" id="pvNav1">● Sessions</div>
-          <div class="pv-item" id="pvNav2">  gradient-themes</div>
-          <div class="pv-item" id="pvNav3">  pure-gray</div>
+          <div class="pv-item">  pure-gray</div>
         </div>
         <div class="pv-panel" id="pvMain">
-          <div id="pvMsg" style="font-size:10.5px;">Faithful OpenAgentd <code>135deg</code> wash preview (alpha = 0.18 × strength).</div>
           <div class="pv-code" id="pvCode">
-            <span id="synKw">const</span> <span id="synFn">wash</span> = (<span id="synTy">stops</span>) <span id="synOp">=&gt;</span> <span id="synStr">"seamless"</span> <span id="synCom">// AA</span>
+            <span id="synKw">const</span> <span id="synFn">wash</span> = (<span id="synTy">stops</span>) =&gt; <span id="synStr">"AA"</span>
           </div>
           <div class="pv-composer" id="pvComposer">Ask anything…</div>
         </div>
         <div class="pv-panel pv-dock" id="pvDock">
-          <div style="font-size:10px;opacity:0.7;">Canvas</div>
-          <div style="margin:auto;font-size:9.5px;opacity:0.55;text-align:center;">Dock</div>
+          <div style="margin:auto;font-size:9.5px;opacity:0.55;">Dock</div>
         </div>
       </div>
     </div>
 
-    <!-- Controls That Directly Affect Exported OpenAgentd Theme JSON -->
+    <!-- 4-Color Builder + Export Controls -->
     <div class="card">
-      <div class="slider-row">
-        <label for="intensitySlider">Wash Strength</label>
-        <input id="intensitySlider" type="range" min="5" max="100" step="5" value="85" />
-        <span class="slider-val" id="intensityVal">85%</span>
+      <div class="stop-pickers">
+        <label class="stop-box"><input type="color" id="pick0" value="#EA4335" /><span id="hex0">#EA4335</span></label>
+        <label class="stop-box"><input type="color" id="pick1" value="#FBBC04" /><span id="hex1">#FBBC04</span></label>
+        <label class="stop-box"><input type="color" id="pick2" value="#34A853" /><span id="hex2">#34A853</span></label>
+        <label class="stop-box"><input type="color" id="pick3" value="#4285F4" /><span id="hex3">#4285F4</span></label>
       </div>
 
       <div class="row">
-        <div class="chip-group">
-          <button id="btnOverlay" title="Include or omit effects.wash in exported theme JSON">Wash: On</button>
-          <button id="btnSyntax" title="Switch exported code syntax between base theme semantic or active 4-stop palette">Syntax: Semantic</button>
-          <button id="btnFavOnly" title="Only roll from starred favorite palettes">★ Favs Only</button>
-          <button id="btnResetClassic" title="Reset palette to Gradient Classic">Reset Classic</button>
-        </div>
+        <input id="customNameInput" type="text" placeholder="Theme name (e.g. Steel Forge)" style="flex:1;min-width:130px;" />
+        <input id="hexPasteInput" type="text" placeholder="Paste 4 hexes: #52525B #71717A #A1A1AA #D4D4D8" style="flex:1.5;min-width:180px;" />
+        <button id="btnApplyHexes">Apply</button>
       </div>
 
-      <!-- One-click Save to ~/.config/openagentd/themes/ -->
-      <div class="install-strip">
+      <div class="row">
+        <div class="slider-row">
+          <label for="intensitySlider">Wash strength</label>
+          <input id="intensitySlider" type="range" min="5" max="100" step="5" value="85" />
+          <span class="slider-val" id="intensityVal">85%</span>
+        </div>
+        <select id="basePairSelect" aria-label="Base theme pair" title="Base Light/Dark token pair"></select>
+        <button id="btnSyntax" title="Toggle code syntax between base semantic and 4-stop palette">Syntax: Semantic</button>
+        <button id="btnWashToggle" title="Include effects.wash in exported JSON">Wash: On</button>
+      </div>
+
+      <div class="install-bar">
         <span class="install-path" id="installPathText">~/.config/openagentd/themes/gradient-classic.json</span>
-        <div class="chip-group">
-          <button id="btnCopyInstallCmd" title="Copy a one-line terminal command that saves this theme into ~/.config/openagentd/themes/">Copy Save Command</button>
-          <button id="btnOpenExportTab">Inspect JSON</button>
-        </div>
+        <button id="btnCopySaveCmd" class="primary">Copy Save Command</button>
       </div>
+
+      <details id="jsonDetails">
+        <summary>Inspect exported OpenAgentd theme JSON</summary>
+        <pre class="json-box" id="jsonBox">Loading…</pre>
+      </details>
     </div>
 
-    <!-- Navigation Tabs -->
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="palettes">Palettes (31)</button>
-      <button class="tab-btn" data-tab="themes">Base Theme Tokens (12)</button>
-      <button class="tab-btn" data-tab="export">Export JSON &amp; CSS</button>
-    </div>
-
-    <!-- TAB 1: Palettes & Custom 4-Stop Builder -->
-    <section class="card" id="tab-palettes">
-      <div class="toolbar">
-        <div class="chip-group" id="catFilters">
-          <button class="active" data-cat="all">All</button>
+    <!-- Preset Swatches -->
+    <div class="card">
+      <div class="row">
+        <div class="actions" id="catFilters">
+          <button class="active" data-cat="all">All (31)</button>
           <button data-cat="curated">Multi-Color</button>
           <button data-cat="pure">Single-Color (Pure)</button>
-          <button data-cat="favorites">★ Favorites</button>
-          <button data-cat="custom">Custom</button>
         </div>
-        <input id="paletteSearch" type="search" placeholder="Filter palettes…" style="width:155px;" />
+        <input id="paletteSearch" type="search" placeholder="Filter presets…" style="width:140px;" />
       </div>
-
       <div class="palette-grid" id="paletteGrid"></div>
-
-      <div class="row" id="restoreRow" style="display:none;">
-        <span style="font-size:11.5px;color:var(--muted);" id="removedCountText"></span>
-        <button id="btnRestoreRemoved">Restore Hidden Palettes</button>
-      </div>
-
-      <!-- Custom 4-Stop Palette Builder -->
-      <div class="builder">
-        <div class="row">
-          <strong style="font-size:12px;">Custom 4-Stop Gradient Builder</strong>
-          <div class="chip-group">
-            <button id="btnRollProcedural">Procedural Roll</button>
-            <button id="btnSaveCustom" class="primary">Save Palette</button>
-          </div>
-        </div>
-        <div class="stop-pickers">
-          <label class="stop-box"><input type="color" id="pick0" value="#EA4335" /><span id="hex0">#EA4335</span></label>
-          <label class="stop-box"><input type="color" id="pick1" value="#FBBC04" /><span id="hex1">#FBBC04</span></label>
-          <label class="stop-box"><input type="color" id="pick2" value="#34A853" /><span id="hex2">#34A853</span></label>
-          <label class="stop-box"><input type="color" id="pick3" value="#4285F4" /><span id="hex3">#4285F4</span></label>
-        </div>
-        <div class="row">
-          <input id="customNameInput" type="text" placeholder="Custom theme name (e.g. Steel Forge)" style="flex:1;min-width:140px;" />
-          <input id="hexPasteInput" type="text" placeholder="Paste 4 hexes: #52525B #71717A #A1A1AA #D4D4D8" style="flex:1.4;min-width:190px;" />
-          <button id="btnApplyHexes">Apply Hexes</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: Base Light/Dark Token Pair -->
-    <section class="card hidden" id="tab-themes">
-      <div class="row">
-        <div>
-          <strong style="font-size:12.5px;">Base Light / Dark Theme Tokens</strong>
-          <div style="font-size:11px;color:var(--muted);">Choose the underlying token pair (surface, text, accent, syntax) for your exported OpenAgentd theme JSON.</div>
-        </div>
-        <button id="btnRandomTheme">🎲 Random Base</button>
-      </div>
-      <div class="theme-grid" id="themeGrid"></div>
-    </section>
-
-    <!-- TAB 3: Export OpenAgentd 4.1+ Theme JSON, CSS & Shortcut -->
-    <section class="card hidden" id="tab-export">
-      <div class="row">
-        <div>
-          <strong style="font-size:12.5px;">OpenAgentd 4.1+ Theme JSON (<code>schema_version: 1</code>)</strong>
-          <div style="font-size:11px;color:var(--muted);">Save to <code id="exportHintPath">~/.config/openagentd/themes/custom-gradient.json</code>, then select it in <strong>Settings → Appearance</strong> (restart OpenAgentd if newly created).</div>
-        </div>
-        <div class="chip-group">
-          <button id="btnRefreshThemeJson">Refresh</button>
-          <button id="btnCopyInstallCmd2">Copy Save Command</button>
-          <button id="btnCopyThemeJson" class="primary">Copy Theme JSON</button>
-        </div>
-      </div>
-      <pre class="code-box" id="themeJsonExportBox">Click Refresh to generate OpenAgentd theme JSON…</pre>
-
-      <div class="row" style="margin-top:4px;">
-        <strong style="font-size:12.5px;">Keyboard Shortcut (Rebindable in OpenAgentd Settings)</strong>
-      </div>
-      <table class="shortcut-table" id="shortcutTable"></table>
-
-      <div class="row" style="margin-top:4px;">
-        <strong style="font-size:12.5px;">Standalone CSS Export</strong>
-        <div class="chip-group">
-          <button id="btnRefreshCss">Refresh</button>
-          <button id="btnCopyCss">Copy CSS</button>
-        </div>
-      </div>
-      <pre class="code-box" id="cssExportBox">Click Refresh to generate CSS…</pre>
-    </section>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -719,9 +399,8 @@
       let nextId = 1;
       const pending = new Map();
       let snapshot = null;
-      let activeTab = "palettes";
       let activeCategory = "all";
-      let previewPolarity = "light"; // tracks host or manual Light/Dark preview toggle
+      let previewPolarity = "light";
 
       function rpc(method, params) {
         const id = nextId++;
@@ -732,8 +411,7 @@
       async function callTool(name, args) {
         const res = await rpc("tools/call", { name, arguments: args || {} });
         if (res && res.isError) {
-          const msg = (res.content || []).map((b) => b.text || "").join("\n") || "Tool failed";
-          throw new Error(msg);
+          throw new Error((res.content || []).map((b) => b.text || "").join("\n") || "Tool failed");
         }
         return (res && res.content ? res.content : []).map((b) => b.text || "").join("\n");
       }
@@ -750,7 +428,7 @@
         const pol = theme === "dark" ? "dark" : "light";
         document.documentElement.dataset.theme = pol;
         previewPolarity = pol;
-        if (snapshot) paintMiniPreview();
+        if (snapshot) paintPreview();
       }
 
       window.addEventListener("message", (event) => {
@@ -786,75 +464,46 @@
         return `linear-gradient(90deg, ${stops.map(rgbToHex).join(", ")})`;
       }
       function slugify(str) {
-        return String(str || "")
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "")
-          .replace(/--+/g, "-") || "custom-gradient";
+        return String(str || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "custom-gradient";
       }
 
-      function getEffectiveExportMeta() {
+      function getExportMeta() {
         const typed = document.getElementById("customNameInput").value.trim();
         if (typed) {
           const slug = slugify(typed);
-          return {
-            name: typed.slice(0, 60),
-            slug,
-            installPath: `~/.config/openagentd/themes/${slug}.json`,
-          };
+          return { name: typed.slice(0, 60), slug, installPath: `~/.config/openagentd/themes/${slug}.json` };
         }
-        return (
-          snapshot?.exportMeta || {
-            name: "Custom Gradient",
-            slug: "custom-gradient",
-            installPath: "~/.config/openagentd/themes/custom-gradient.json",
-          }
-        );
+        return snapshot?.exportMeta || { name: "Custom Gradient", slug: "custom-gradient", installPath: "~/.config/openagentd/themes/custom-gradient.json" };
       }
 
-      function paintMiniPreview() {
+      function paintPreview() {
         if (!snapshot) return;
         const st = snapshot.state;
-        const theme = snapshot.activeTheme;
-        const tokens = theme.tokens || {};
         const isDark = previewPolarity === "dark";
-
-        const bgStage = isDark ? "#0C0D12" : "#EEF2F7";
-        const bgPage = theme.appearance === previewPolarity && tokens["--bg-page"]
-          ? tokens["--bg-page"]
-          : (isDark ? "#15110D" : "#FFFFFF");
-        const fg = theme.appearance === previewPolarity && tokens["--color-text"]
-          ? tokens["--color-text"]
-          : (isDark ? "#F5EBD8" : "#14202E");
-        const fg2 = theme.appearance === previewPolarity && tokens["--color-text-2"]
-          ? tokens["--color-text-2"]
-          : (isDark ? "#C4C4CC" : "#3F556B");
+        const tokens = (snapshot.previewTokens && snapshot.previewTokens[previewPolarity]) || {};
+        const bgStage = tokens["--bg-stage"] || (isDark ? "#0C0D12" : "#EEF2F7");
+        const bgPage = tokens["--bg-page"] || (isDark ? "#15110D" : "#FFFFFF");
+        const fg = tokens["--color-text"] || (isDark ? "#F5EBD8" : "#14202E");
         const border = isDark ? "rgba(230,237,245,0.16)" : "rgba(20,32,46,0.14)";
 
         const card = document.getElementById("previewCard");
-        const mesh = document.getElementById("previewMesh");
         card.style.backgroundColor = bgStage;
         card.style.color = fg;
         card.style.setProperty("--pv-border", border);
 
-        // Exact OpenAgentd 4.1+ wash formula: alpha = clamp(0.02, 0.3, 0.18 * strength)
         const strength = Math.max(0.05, Math.min(1.0, Number(st.intensity) || 0.85));
         const alpha = Math.max(0.02, Math.min(0.3, 0.18 * strength));
-        const borderAlpha = Math.max(0.28, Math.min(0.72, 0.52 * Math.max(0.6, strength)));
+        const bAlpha = Math.max(0.28, Math.min(0.72, 0.52 * Math.max(0.6, strength)));
         const washGrad = `linear-gradient(135deg, ${st.stops.map((c) => `rgba(${c[0]},${c[1]},${c[2]},${alpha.toFixed(3)})`).join(", ")})`;
-        const borderGrad = `linear-gradient(135deg, ${st.stops.map((c) => `rgba(${c[0]},${c[1]},${c[2]},${borderAlpha.toFixed(3)})`).join(", ")})`;
+        const borderGrad = `linear-gradient(135deg, ${st.stops.map((c) => `rgba(${c[0]},${c[1]},${c[2]},${bAlpha.toFixed(3)})`).join(", ")})`;
 
-        mesh.style.backgroundImage = st.overlayEnabled ? washGrad : "none";
+        document.getElementById("previewMesh").style.backgroundImage = st.overlayEnabled ? washGrad : "none";
 
-        const panelBg = st.overlayEnabled
-          ? `${washGrad}, linear-gradient(${bgPage}, ${bgPage}), ${borderGrad}`
-          : bgPage;
-
-        for (const id of ["pvSidebar", "pvMain", "pvDock"]) {
+        for (const id of ["pvSidebar", "pvMain", "pvDock", "pvComposer"]) {
           const el = document.getElementById(id);
           if (st.overlayEnabled) {
             el.style.borderColor = "transparent";
-            el.style.backgroundImage = panelBg;
+            el.style.backgroundImage = `${washGrad}, linear-gradient(${bgPage}, ${bgPage}), ${borderGrad}`;
             el.style.backgroundOrigin = "padding-box, padding-box, border-box";
             el.style.backgroundClip = "padding-box, padding-box, border-box";
             el.style.backgroundColor = "transparent";
@@ -865,53 +514,58 @@
           }
         }
 
-        const pvComposer = document.getElementById("pvComposer");
-        pvComposer.style.borderColor = st.overlayEnabled ? "transparent" : border;
-        pvComposer.style.backgroundImage = st.overlayEnabled
-          ? `${washGrad}, linear-gradient(${bgPage}, ${bgPage}), ${borderGrad}`
-          : "none";
-        pvComposer.style.backgroundOrigin = "padding-box, padding-box, border-box";
-        pvComposer.style.backgroundClip = "padding-box, padding-box, border-box";
+        document.getElementById("pvNav1").style.backgroundColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(20,32,46,0.06)";
+        const palSyn = st.overlayEnabled && st.syntaxMode === "palette";
+        document.getElementById("synKw").style.color = palSyn ? rgbToHex(st.stops[0]) : (tokens["--color-syn-keyword"] || "#7A3B8F");
+        document.getElementById("synFn").style.color = palSyn ? rgbToHex(st.stops[3]) : (tokens["--color-syn-function"] || "#1B5299");
+        document.getElementById("synTy").style.color = palSyn ? rgbToHex(st.stops[1]) : (tokens["--color-syn-type"] || "#7D5914");
+        document.getElementById("synStr").style.color = palSyn ? rgbToHex(st.stops[2]) : (tokens["--color-syn-string"] || "#1D683B");
 
-        const pvNav1 = document.getElementById("pvNav1");
-        pvNav1.style.backgroundColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(20,32,46,0.06)";
+        const meta = getExportMeta();
+        document.getElementById("pvTitle").textContent = `${meta.name} · ${st.overlayEnabled ? Math.round(strength * 100) + "%" : "Wash Off"}`;
+        document.getElementById("btnPreviewPolarity").textContent = isDark ? "Dark" : "Light";
+      }
 
-        const usePalSyn = st.overlayEnabled && st.syntaxMode === "palette";
-        document.getElementById("synKw").style.color = usePalSyn ? rgbToHex(st.stops[0]) : (isDark ? "#C9A8E0" : "#7A3B8F");
-        document.getElementById("synFn").style.color = usePalSyn ? rgbToHex(st.stops[3]) : (isDark ? "#8EC3E6" : "#1B5299");
-        document.getElementById("synTy").style.color = usePalSyn ? rgbToHex(st.stops[1]) : (isDark ? "#FCC780" : "#7D5914");
-        document.getElementById("synStr").style.color = usePalSyn ? rgbToHex(st.stops[2]) : (isDark ? "#A9D18E" : "#1D683B");
-        document.getElementById("synOp").style.color = fg2;
-        document.getElementById("synCom").style.color = isDark ? "#96A8BE" : "#4A5E73";
-
-        const meta = getEffectiveExportMeta();
-        document.getElementById("pvTitle").textContent = `${meta.name} · ${st.overlayEnabled ? Math.round(strength * 100) + "% wash" : "Wash Off"}`;
-        document.getElementById("btnPreviewPolarity").textContent = `Preview: ${isDark ? "Dark" : "Light"}`;
+      async function refreshJsonBox() {
+        const details = document.getElementById("jsonDetails");
+        if (!details.open) return;
+        try {
+          const json = await callTool("export_theme_json", { name: getExportMeta().name });
+          document.getElementById("jsonBox").textContent = json;
+        } catch (err) {
+          document.getElementById("jsonBox").textContent = String(err.message || err);
+        }
       }
 
       function render() {
         if (!snapshot) return;
         const st = snapshot.state;
-        const meta = getEffectiveExportMeta();
+        const meta = getExportMeta();
 
         document.getElementById("brandDot").style.background = swatchCss(st.stops);
         document.getElementById("subtitle").textContent = `${meta.name} · ${st.overlayEnabled ? Math.round(st.intensity * 100) + "% wash" : "Wash Off"}`;
-        document.getElementById("shippedCountLabel").textContent = `${snapshot.shippedThemeCount || 36} native Gradient themes`;
-
-        document.getElementById("btnUndo").disabled = !st.history || st.history.length === 0;
-        document.getElementById("btnOverlay").textContent = st.overlayEnabled ? "Wash: On" : "Wash: Off";
-        document.getElementById("btnOverlay").classList.toggle("active", st.overlayEnabled);
+        document.getElementById("shippedCount").textContent = String(snapshot.shippedThemeCount || 36);
+        document.getElementById("installPathText").textContent = meta.installPath;
 
         const pct = Math.max(5, Math.min(100, Math.round(st.intensity * 100)));
         document.getElementById("intensitySlider").value = String(pct);
         document.getElementById("intensityVal").textContent = `${pct}%`;
 
+        document.getElementById("btnWashToggle").textContent = st.overlayEnabled ? "Wash: On" : "Wash: Off";
+        document.getElementById("btnWashToggle").classList.toggle("active", st.overlayEnabled);
         document.getElementById("btnSyntax").textContent = st.syntaxMode === "palette" ? "Syntax: Palette" : "Syntax: Semantic";
         document.getElementById("btnSyntax").classList.toggle("active", st.syntaxMode === "palette");
-        document.getElementById("btnFavOnly").classList.toggle("active", st.favOnly);
 
-        document.getElementById("installPathText").textContent = meta.installPath;
-        document.getElementById("exportHintPath").textContent = meta.installPath;
+        const select = document.getElementById("basePairSelect");
+        if (select.options.length === 0 && Array.isArray(snapshot.basePairs)) {
+          for (const pair of snapshot.basePairs) {
+            const opt = document.createElement("option");
+            opt.value = pair.id;
+            opt.textContent = `Base: ${pair.label}`;
+            select.appendChild(opt);
+          }
+        }
+        select.value = st.themeId;
 
         for (let i = 0; i < 4; i++) {
           const hex = rgbToHex(st.stops[i]);
@@ -919,140 +573,34 @@
           document.getElementById(`hex${i}`).textContent = hex;
         }
 
-        renderPalettes();
-        renderThemes();
-        renderShortcuts();
-        paintMiniPreview();
-        if (activeTab === "export") {
-          void refreshThemeJsonExport();
-          void refreshCssExport();
-        }
-      }
-
-      function renderPalettes() {
         const grid = document.getElementById("paletteGrid");
-        const query = (document.getElementById("paletteSearch").value || "").trim().toLowerCase();
-        const st = snapshot.state;
-
-        const filtered = snapshot.palettes.filter((p) => {
-          if (activeCategory === "curated" && p.category !== "curated") return false;
-          if (activeCategory === "pure" && p.category !== "pure") return false;
-          if (activeCategory === "favorites" && !p.isFavorite) return false;
-          if (activeCategory === "custom" && !p.isCustom) return false;
-          if (query && !p.name.toLowerCase().includes(query)) return false;
-          return true;
-        });
-
+        const q = (document.getElementById("paletteSearch").value || "").trim().toLowerCase();
         grid.innerHTML = "";
-        for (const p of filtered) {
-          const isSelected = st.overlayEnabled && st.paletteName === p.name;
+        for (const p of snapshot.palettes) {
+          if (activeCategory !== "all" && p.category !== activeCategory) continue;
+          if (q && !p.name.toLowerCase().includes(q)) continue;
           const card = document.createElement("div");
-          card.className = "palette-item" + (isSelected ? " selected" : "");
-          card.addEventListener("click", () => runAndRender("set_palette", {
-            name: p.name,
-            stops: p.stops,
-          }, `Previewing ${p.name}`));
-
+          card.className = "palette-item" + (st.paletteName === p.name ? " selected" : "");
+          card.addEventListener("click", () => runAndRender("set_palette", { name: p.name, stops: p.stops }));
           const sw = document.createElement("div");
           sw.className = "swatch";
           sw.style.background = swatchCss(p.stops);
-
-          const meta = document.createElement("div");
-          meta.className = "palette-meta";
-          const nameEl = document.createElement("span");
-          nameEl.className = "palette-name";
-          nameEl.textContent = p.name;
-          nameEl.title = `${p.name} (${p.hexes.join(" · ")})`;
-
-          const right = document.createElement("div");
-          right.style.display = "flex";
-          const favBtn = document.createElement("button");
-          favBtn.type = "button";
-          favBtn.className = "mini-icon-btn" + (p.isFavorite ? " fav" : "");
-          favBtn.textContent = p.isFavorite ? "★" : "☆";
-          favBtn.title = p.isFavorite ? "Remove from favorites" : "Add to favorites";
-          favBtn.addEventListener("click", (ev) => {
-            ev.stopPropagation();
-            runAndRender("manage_palettes", { action: "toggle_favorite", name: p.name });
-          });
-          right.appendChild(favBtn);
-
-          if (!p.isDefault) {
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.className = "mini-icon-btn";
-            delBtn.textContent = "×";
-            delBtn.title = "Hide / remove palette";
-            delBtn.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              runAndRender("manage_palettes", { action: "remove", name: p.name }, `Removed ${p.name}`);
-            });
-            right.appendChild(delBtn);
-          }
-
-          meta.appendChild(nameEl);
-          meta.appendChild(right);
+          const lbl = document.createElement("div");
+          lbl.className = "palette-name";
+          lbl.textContent = p.name;
+          lbl.title = `${p.name} (${p.hexes.join(" · ")})`;
           card.appendChild(sw);
-          card.appendChild(meta);
+          card.appendChild(lbl);
           grid.appendChild(card);
         }
 
-        const removed = st.removedPalettes || [];
-        const restoreRow = document.getElementById("restoreRow");
-        if (removed.length > 0) {
-          restoreRow.style.display = "flex";
-          document.getElementById("removedCountText").textContent = `${removed.length} palette(s) hidden`;
-        } else {
-          restoreRow.style.display = "none";
-        }
-      }
-
-      function renderThemes() {
-        const grid = document.getElementById("themeGrid");
-        const activeId = snapshot.state.themeId;
-        grid.innerHTML = "";
-        for (const t of snapshot.themes) {
-          const card = document.createElement("div");
-          card.className = "theme-card" + (t.id === activeId ? " selected" : "");
-          card.addEventListener("click", () => runAndRender("set_theme", { theme: t.id }, `Base tokens: ${t.label}`));
-
-          const bars = document.createElement("div");
-          bars.className = "theme-bars";
-          for (const hex of t.preview) {
-            const cell = document.createElement("div");
-            cell.style.background = hex;
-            bars.appendChild(cell);
-          }
-
-          const title = document.createElement("div");
-          title.className = "theme-title";
-          title.textContent = t.label;
-
-          const desc = document.createElement("div");
-          desc.className = "theme-desc";
-          desc.textContent = t.description;
-
-          card.appendChild(bars);
-          card.appendChild(title);
-          card.appendChild(desc);
-          grid.appendChild(card);
-        }
-      }
-
-      function renderShortcuts() {
-        const table = document.getElementById("shortcutTable");
-        table.innerHTML = "";
-        for (const s of snapshot.shortcuts) {
-          const tr = document.createElement("tr");
-          tr.innerHTML = `<td>${s.label}</td><td style="text-align:right;"><kbd>${s.keys}</kbd></td>`;
-          table.appendChild(tr);
-        }
+        paintPreview();
+        void refreshJsonBox();
       }
 
       async function runAndRender(tool, args, toastMsg) {
         try {
-          const text = await callTool(tool, args);
-          snapshot = JSON.parse(text);
+          snapshot = JSON.parse(await callTool(tool, args));
           render();
           if (toastMsg) showToast(toastMsg);
         } catch (err) {
@@ -1060,126 +608,34 @@
         }
       }
 
-      async function generateThemeJson() {
-        const meta = getEffectiveExportMeta();
-        return await callTool("export_theme_json", { name: meta.name });
-      }
-
-      async function refreshThemeJsonExport() {
-        try {
-          const json = await generateThemeJson();
-          document.getElementById("themeJsonExportBox").textContent = json;
-        } catch (err) {
-          document.getElementById("themeJsonExportBox").textContent = `Error: ${err.message || err}`;
-        }
-      }
-
-      async function refreshCssExport() {
-        try {
-          const css = await callTool("export_css", {});
-          document.getElementById("cssExportBox").textContent = css;
-        } catch (err) {
-          document.getElementById("cssExportBox").textContent = `Error: ${err.message || err}`;
-        }
-      }
-
-      async function copyThemeJsonNow() {
-        try {
-          const json = await generateThemeJson();
-          document.getElementById("themeJsonExportBox").textContent = json;
-          await navigator.clipboard.writeText(json);
-          showToast(`Copied Theme JSON — save to ${getEffectiveExportMeta().installPath}`);
-        } catch {
-          switchTab("export");
-          showToast("Select and copy the Theme JSON in Export tab");
-        }
-      }
-
-      async function copyInstallCommandNow() {
-        try {
-          const meta = getEffectiveExportMeta();
-          const json = await generateThemeJson();
-          const cmd = `mkdir -p ~/.config/openagentd/themes && cat <<'EOF' > ~/.config/openagentd/themes/${meta.slug}.json\n${json}\nEOF`;
-          await navigator.clipboard.writeText(cmd);
-          showToast(`Copied save command for ${meta.slug}.json`);
-        } catch {
-          switchTab("export");
-          showToast("Open the Export tab to copy the Theme JSON manually");
-        }
-      }
-
-      function switchTab(tab) {
-        activeTab = tab;
-        document.querySelectorAll(".tab-btn").forEach((b) => {
-          b.classList.toggle("active", b.dataset.tab === tab);
-        });
-        ["palettes", "themes", "export"].forEach((id) => {
-          document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== tab);
-        });
-        if (tab === "export") {
-          void refreshThemeJsonExport();
-          void refreshCssExport();
-        }
-      }
-
-      // Wire events
-      document.querySelectorAll(".tab-btn").forEach((b) => {
-        b.addEventListener("click", () => switchTab(b.dataset.tab));
-      });
-      document.querySelectorAll("#catFilters button").forEach((b) => {
-        b.addEventListener("click", () => {
-          activeCategory = b.dataset.cat;
-          document.querySelectorAll("#catFilters button").forEach((x) => x.classList.toggle("active", x === b));
-          renderPalettes();
-        });
-      });
-      document.getElementById("paletteSearch").addEventListener("input", renderPalettes);
-
       document.getElementById("btnRoll").addEventListener("click", () => runAndRender("roll_palette", { mode: "auto" }));
-      document.getElementById("btnRollProcedural").addEventListener("click", () => runAndRender("roll_palette", { mode: "procedural" }));
-      document.getElementById("btnUndo").addEventListener("click", () => runAndRender("undo_palette", {}));
       document.getElementById("btnRotate").addEventListener("click", () => runAndRender("rotate_corners", {}));
-      document.getElementById("btnOverlay").addEventListener("click", () => runAndRender("set_overlay_enabled", {}));
+      document.getElementById("btnWashToggle").addEventListener("click", () => runAndRender("set_intensity", { enabled: !snapshot.state.overlayEnabled }));
       document.getElementById("btnSyntax").addEventListener("click", () =>
-        runAndRender("set_layout", {
-          syntaxMode: snapshot.state.syntaxMode === "semantic" ? "palette" : "semantic",
-        })
+        runAndRender("set_theme", { syntaxMode: snapshot.state.syntaxMode === "semantic" ? "palette" : "semantic" })
       );
-      document.getElementById("btnFavOnly").addEventListener("click", () =>
-        runAndRender("manage_palettes", { action: "toggle_fav_only" })
-      );
-      document.getElementById("btnResetClassic").addEventListener("click", () =>
-        runAndRender("manage_palettes", { action: "reset_classic" }, "Reset to Gradient Classic")
-      );
-      document.getElementById("btnRestoreRemoved").addEventListener("click", () =>
-        runAndRender("manage_palettes", { action: "restore_all" }, "Restored all hidden palettes")
-      );
-      document.getElementById("btnRandomTheme").addEventListener("click", () =>
-        runAndRender("set_theme", { theme: "random" })
-      );
-
+      document.getElementById("basePairSelect").addEventListener("change", (e) => runAndRender("set_theme", { theme: e.target.value }));
       document.getElementById("btnPreviewPolarity").addEventListener("click", () => {
         previewPolarity = previewPolarity === "dark" ? "light" : "dark";
-        paintMiniPreview();
+        paintPreview();
       });
 
-      document.getElementById("intensitySlider").addEventListener("change", (e) => {
-        runAndRender("set_intensity", { intensity: Number(e.target.value) / 100 });
-      });
       document.getElementById("intensitySlider").addEventListener("input", (e) => {
         document.getElementById("intensityVal").textContent = `${e.target.value}%`;
         if (snapshot) {
           snapshot.state.intensity = Number(e.target.value) / 100;
-          paintMiniPreview();
+          paintPreview();
         }
       });
+      document.getElementById("intensitySlider").addEventListener("change", (e) =>
+        runAndRender("set_intensity", { intensity: Number(e.target.value) / 100 })
+      );
 
       document.getElementById("customNameInput").addEventListener("input", () => {
         if (!snapshot) return;
-        const meta = getEffectiveExportMeta();
-        document.getElementById("installPathText").textContent = meta.installPath;
-        document.getElementById("exportHintPath").textContent = meta.installPath;
-        paintMiniPreview();
+        document.getElementById("installPathText").textContent = getExportMeta().installPath;
+        paintPreview();
+        void refreshJsonBox();
       });
 
       for (let i = 0; i < 4; i++) {
@@ -1193,33 +649,47 @@
       document.getElementById("btnApplyHexes").addEventListener("click", () => {
         const raw = document.getElementById("hexPasteInput").value.trim();
         const name = document.getElementById("customNameInput").value.trim() || "Custom Mix";
-        runAndRender("set_palette", { name, colors: raw }, `Applied ${name}`);
+        runAndRender("set_palette", { name, colors: raw }, `Loaded ${name}`);
       });
 
-      document.getElementById("btnSaveCustom").addEventListener("click", () => {
-        const stops = [0, 1, 2, 3].map((k) => hexToRgb(document.getElementById(`pick${k}`).value));
-        const name = document.getElementById("customNameInput").value.trim();
-        runAndRender("manage_palettes", { action: "save_custom", name, stops }, "Saved custom palette");
-      });
-
-      document.getElementById("btnQuickCopyJson").addEventListener("click", copyThemeJsonNow);
-      document.getElementById("btnCopyThemeJson").addEventListener("click", copyThemeJsonNow);
-      document.getElementById("btnCopyInstallCmd").addEventListener("click", copyInstallCommandNow);
-      document.getElementById("btnCopyInstallCmd2").addEventListener("click", copyInstallCommandNow);
-      document.getElementById("btnOpenExportTab").addEventListener("click", () => switchTab("export"));
-      document.getElementById("btnRefreshThemeJson").addEventListener("click", refreshThemeJsonExport);
-      document.getElementById("btnRefreshCss").addEventListener("click", refreshCssExport);
-      document.getElementById("btnCopyCss").addEventListener("click", async () => {
-        const text = document.getElementById("cssExportBox").textContent || "";
+      document.getElementById("btnCopyJson").addEventListener("click", async () => {
         try {
-          await navigator.clipboard.writeText(text);
-          showToast("Copied CSS to clipboard");
+          const meta = getExportMeta();
+          const json = await callTool("export_theme_json", { name: meta.name });
+          document.getElementById("jsonBox").textContent = json;
+          await navigator.clipboard.writeText(json);
+          showToast(`Copied Theme JSON — save to ${meta.installPath}`);
         } catch {
-          showToast("Select and copy the CSS block manually");
+          document.getElementById("jsonDetails").open = true;
+          void refreshJsonBox();
+          showToast("Copy the JSON from the box below");
         }
       });
 
-      // Boot MCP Apps bridge
+      document.getElementById("btnCopySaveCmd").addEventListener("click", async () => {
+        try {
+          const meta = getExportMeta();
+          const json = await callTool("export_theme_json", { name: meta.name });
+          const cmd = `mkdir -p ~/.config/openagentd/themes && cat <<'EOF' > ~/.config/openagentd/themes/${meta.slug}.json\n${json}\nEOF`;
+          await navigator.clipboard.writeText(cmd);
+          showToast(`Copied save command for ${meta.slug}.json`);
+        } catch {
+          document.getElementById("jsonDetails").open = true;
+          void refreshJsonBox();
+        }
+      });
+
+      document.getElementById("jsonDetails").addEventListener("toggle", refreshJsonBox);
+
+      document.querySelectorAll("#catFilters button").forEach((b) => {
+        b.addEventListener("click", () => {
+          activeCategory = b.dataset.cat;
+          document.querySelectorAll("#catFilters button").forEach((x) => x.classList.toggle("active", x === b));
+          render();
+        });
+      });
+      document.getElementById("paletteSearch").addEventListener("input", render);
+
       (async () => {
         try {
           const init = await rpc("ui/initialize", {
@@ -1227,9 +697,7 @@
             appInfo: { name: "gradient-themes", version: "1.2.0" },
             appCapabilities: {},
           });
-          if (init && init.hostContext && init.hostContext.theme) {
-            applyHostPolarity(init.hostContext.theme);
-          }
+          if (init?.hostContext?.theme) applyHostPolarity(init.hostContext.theme);
           parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }, "*");
           await runAndRender("get_state", {});
         } catch (err) {

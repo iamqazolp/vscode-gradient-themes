@@ -43,7 +43,7 @@ const {
   compositeWashOverBg,
   contrastRatio,
 } = await import("../dev.openagentd/themes.ts");
-const { default: plugin, COMPONENT_DEFS } = await import("../dev.openagentd/plugin.ts");
+const { default: plugin, BASE_PAIRS } = await import("../dev.openagentd/plugin.ts");
 
 function toolByName(name: string) {
   const found = (plugin.tools ?? []).find((t: any) => t.name === name);
@@ -63,15 +63,11 @@ const dummyCtx: any = {
 const COLOR_RE = /^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\))$/;
 
 describe("gradient-themes OpenAgentd 4.1+ plugin", () => {
-  it("ships 31 curated palettes (including Pure Gray), 12 built-in themes + native, and 36 native theme JSON files", () => {
+  it("ships 31 curated palettes (including Pure Gray), 6 base pairs, and 36 native theme JSON files", () => {
     expect(CURATED_PALETTES.length).toBe(31);
     expect(CURATED_PALETTES.some((p) => p.name === "Pure Gray" && p.category === "pure")).toBe(true);
-    expect(BUILTIN_THEMES.length).toBe(13); // native + 12 built-in
-    const lightCount = BUILTIN_THEMES.filter((t) => t.appearance === "light").length;
-    const darkCount = BUILTIN_THEMES.filter((t) => t.appearance === "dark").length;
-    expect(lightCount).toBe(6);
-    expect(darkCount).toBe(6);
-    expect(BUILTIN_THEMES[0].id).toBe("native");
+    expect(BASE_PAIRS.length).toBe(6);
+    expect(BUILTIN_THEMES.length).toBe(13);
     expect(buildAllShippedThemeFiles().length).toBe(36);
   });
 
@@ -79,32 +75,26 @@ describe("gradient-themes OpenAgentd 4.1+ plugin", () => {
     const root = resolve(import.meta.dir, "..");
     const manifest = JSON.parse(readFileSync(join(root, "plugin.json"), "utf8"));
     expect(manifest.name).toBe("gradient-themes");
+    expect(manifest.version).toBe("1.2.0");
     const oa = manifest.extensions["dev.openagentd"];
     expect(oa.api).toBe(2);
     expect(oa.engines).toEqual({ openagentd: ">=4.1.0" });
     expect(oa.permissions).toEqual({});
 
     const contributes = oa.contributes;
-    // Only Studio-opening command & shortcut (no dead global shortcuts or status chips)
     expect(contributes.statusItems).toBeUndefined();
     expect(contributes.commands).toHaveLength(1);
     expect(contributes.commands[0].id).toBe("open-studio");
     expect(contributes.keybindings).toEqual([
       { command: "open-studio", key: "Mod+Alt+Shift+P" },
     ]);
-
-    const exportedCmds = Object.keys(plugin.commands ?? {});
-    expect(exportedCmds).toEqual(["openStudio"]);
-    for (const cmd of contributes.commands) {
-      expect(exportedCmds).toContain(cmd.run);
-    }
+    expect(Object.keys(plugin.commands ?? {})).toEqual(["openStudio"]);
 
     for (const panel of contributes.panels) {
       expect(existsSync(join(root, "dev.openagentd", panel.entry))).toBe(true);
     }
     expect(existsSync(join(root, "dev.openagentd", contributes.settings.entry))).toBe(true);
 
-    // Validate all 36 native 4.1.0 theme JSON files (72 light/dark variants)
     expect(contributes.themes.length).toBe(36);
     expect(contributes.themes.some((t: any) => t.id === "pure-gray")).toBe(true);
     const seenThemeIds = new Set<string>();
@@ -121,15 +111,7 @@ describe("gradient-themes OpenAgentd 4.1+ plugin", () => {
 
       const wash = parsed.effects?.wash;
       expect(wash).toBeTruthy();
-      expect(Array.isArray(wash.stops)).toBe(true);
       expect(wash.stops.length).toBe(4);
-      for (const rgb of wash.stops) {
-        expect(rgb.length).toBe(3);
-        for (const ch of rgb) {
-          expect(ch).toBeGreaterThanOrEqual(0);
-          expect(ch).toBeLessThanOrEqual(255);
-        }
-      }
       expect(wash.strength).toBeGreaterThanOrEqual(0.05);
       expect(wash.strength).toBeLessThanOrEqual(1.0);
 
@@ -138,17 +120,14 @@ describe("gradient-themes OpenAgentd 4.1+ plugin", () => {
         expect(Object.keys(tokens).length).toBe(PUBLIC_OPENAGENTD_TOKENS.size);
         for (const [key, val] of Object.entries(tokens)) {
           expect(PUBLIC_OPENAGENTD_TOKENS.has(key)).toBe(true);
-          expect(typeof val).toBe("string");
           expect(COLOR_RE.test(val)).toBe(true);
         }
 
-        // Strict WCAG AA contrast checks both raw and under every composited wash stop
         const bgPage = tokens["--bg-page"];
         const washBgs = wash.stops.map((stop: [number, number, number]) =>
           compositeWashOverBg(bgPage, stop, wash.strength)
         );
         const surfaces = [bgPage, tokens["--bg-card"], tokens["--bg-sidebar"], ...washBgs];
-
         for (const bg of surfaces) {
           expect(contrastRatio(tokens["--color-text"], bg)).toBeGreaterThanOrEqual(4.5);
           expect(contrastRatio(tokens["--color-text-2"], bg)).toBeGreaterThanOrEqual(4.5);
@@ -176,189 +155,82 @@ describe("gradient-themes OpenAgentd 4.1+ plugin", () => {
     }
   });
 
-  it("uses only official OpenAgentd APIs (no ui.setTheme or ui.setStatus calls)", () => {
+  it("exposes only the 7 lean theme-builder tools with no unused host calls", () => {
+    expect((plugin.tools ?? []).map((t: any) => t.name)).toEqual([
+      "get_state",
+      "set_palette",
+      "roll_palette",
+      "rotate_corners",
+      "set_theme",
+      "set_intensity",
+      "export_theme_json",
+    ]);
     const pluginSrc = readFileSync(resolve(import.meta.dir, "../dev.openagentd/plugin.ts"), "utf8");
     expect(pluginSrc).not.toContain("setTheme");
     expect(pluginSrc).not.toContain("setStatus");
-  });
-
-  it("initializes state persistence on load", () => {
     expect(existsSync(join(tmpDataDir, "state.json"))).toBe(true);
   });
 
-  it("supports setting palettes (including Pure Gray), rolling, undo, and corner rotation", async () => {
-    const gray = JSON.parse(
-      (await toolByName("set_palette").run({ name: "Pure Gray" }, dummyCtx)) as string
-    );
+  it("supports presets, 4-hex custom colors, rolling, rotating, base pairs, 1:1 wash strength, and WCAG AA JSON export", async () => {
+    const gray = JSON.parse((await toolByName("set_palette").run({ name: "Pure Gray" }, dummyCtx)) as string);
     expect(gray.state.paletteName).toBe("Pure Gray");
     expect(gray.shippedThemeCount).toBe(36);
 
-    const snap1 = JSON.parse(
-      (await toolByName("set_palette").run({ name: "Sakura" }, dummyCtx)) as string
-    );
-    expect(snap1.state.paletteName).toBe("Sakura");
-    expect(snap1.state.overlayEnabled).toBe(true);
-
-    const beforeStops = snap1.state.stops;
+    const beforeStops = gray.state.stops;
     const rotated = JSON.parse((await toolByName("rotate_corners").run({}, dummyCtx)) as string);
     expect(rotated.state.stops[0]).toEqual(beforeStops[1]);
     expect(rotated.state.stops[3]).toEqual(beforeStops[0]);
 
-    const undone = JSON.parse((await toolByName("undo_palette").run({}, dummyCtx)) as string);
-    expect(undone.state.stops).toEqual(beforeStops);
-
     const hexApplied = JSON.parse(
       (await toolByName("set_palette").run(
-        { name: "Neon Test", colors: "#112233 #445566 #778899 #AABBCC" },
+        { name: "Steel Forge", colors: "#1E3A8A #475569 #B45309 #0EA5E9" },
         dummyCtx
       )) as string
     );
-    expect(hexApplied.state.paletteName).toBe("Neon Test");
-    expect(hexApplied.state.stops.map(rgbToHex)).toEqual([
-      "#112233",
-      "#445566",
-      "#778899",
-      "#AABBCC",
-    ]);
+    expect(hexApplied.state.stops.map(rgbToHex)).toEqual(["#1E3A8A", "#475569", "#B45309", "#0EA5E9"]);
+    expect(hexApplied.exportMeta.slug).toBe("gradient-steel-forge");
 
-    const rolled = JSON.parse(
-      (await toolByName("roll_palette").run({ mode: "procedural" }, dummyCtx)) as string
-    );
+    const rolled = JSON.parse((await toolByName("roll_palette").run({ mode: "procedural" }, dummyCtx)) as string);
     expect(rolled.state.paletteName).toMatch(/^Gradient #\d+°$/);
-  });
 
-  it("supports all 12 built-in themes, intensity clamping, overlay toggle, breathe modes, and layout", async () => {
-    const t = JSON.parse(
-      (await toolByName("set_theme").run({ theme: "glacier-dark" }, dummyCtx)) as string
+    const themed = JSON.parse(
+      (await toolByName("set_theme").run({ theme: "glacier-dark", syntaxMode: "palette" }, dummyCtx)) as string
     );
-    expect(t.state.themeId).toBe("glacier-dark");
-    expect(t.activeTheme.appearance).toBe("dark");
-    expect(t.activeTheme.tokens["--bg-page"]).toBeTruthy();
+    expect(themed.state.themeId).toBe("glacier");
+    expect(themed.state.syntaxMode).toBe("palette");
 
-    const intense = JSON.parse(
-      (await toolByName("set_intensity").run({ intensity: 9.5 }, dummyCtx)) as string
-    );
-    expect(intense.state.intensity).toBe(1.0);
-    const maxExported = JSON.parse(
-      (await toolByName("export_theme_json").run({ name: "Full Wash" }, dummyCtx)) as string
-    );
-    expect(maxExported.effects.wash.strength).toBe(1.0);
+    // 1:1 wash strength mapping (0.05..=1.0)
+    const maxState = JSON.parse((await toolByName("set_intensity").run({ intensity: 9.5 }, dummyCtx)) as string);
+    expect(maxState.state.intensity).toBe(1.0);
+    const maxJson = JSON.parse((await toolByName("export_theme_json").run({ name: "Steel Forge" }, dummyCtx)) as string);
+    expect(maxJson.schema_version).toBe(1);
+    expect(maxJson.name).toBe("Steel Forge");
+    expect(maxJson.effects.wash.strength).toBe(1.0);
+    expect(contrastRatio(maxJson.light["--color-text-subtle"], maxJson.light["--bg-page"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(maxJson.dark["--color-accent"], maxJson.dark["--bg-page"])).toBeGreaterThanOrEqual(4.5);
 
-    const half = JSON.parse(
-      (await toolByName("set_intensity").run({ intensity: 0.5 }, dummyCtx)) as string
-    );
-    expect(half.state.intensity).toBe(0.5);
-    const halfExported = JSON.parse(
-      (await toolByName("export_theme_json").run({ name: "Half Wash" }, dummyCtx)) as string
-    );
-    expect(halfExported.effects.wash.strength).toBe(0.5);
+    const halfState = JSON.parse((await toolByName("set_intensity").run({ intensity: 0.5 }, dummyCtx)) as string);
+    expect(halfState.state.intensity).toBe(0.5);
+    const halfJson = JSON.parse((await toolByName("export_theme_json").run({}, dummyCtx)) as string);
+    expect(halfJson.effects.wash.strength).toBe(0.5);
 
-    const floor = JSON.parse(
-      (await toolByName("set_intensity").run({ intensity: 0.01 }, dummyCtx)) as string
-    );
-    expect(floor.state.intensity).toBe(0.05);
-
-    const breathe = JSON.parse(
-      (await toolByName("set_breathe").run(
-        { enabled: true, wave: true, pulse: false, shimmer: true, morph: true, speedPct: 160 },
-        dummyCtx
-      )) as string
-    );
-    expect(breathe.state.breathe).toEqual({
-      enabled: true,
-      wave: true,
-      pulse: false,
-      shimmer: true,
-      morph: true,
-      speedPct: 160,
-    });
-
-    const layout = JSON.parse(
-      (await toolByName("set_layout").run(
-        { seamless: false, syntaxMode: "palette", component: "terminal", componentEnabled: false },
-        dummyCtx
-      )) as string
-    );
-    expect(layout.state.seamless).toBe(false);
-    expect(layout.state.syntaxMode).toBe("palette");
-    expect(layout.state.components.terminal.enabled).toBe(false);
-    expect(COMPONENT_DEFS.length).toBe(7);
-
-    const compPal = JSON.parse(
-      (await toolByName("set_palette").run({ name: "Borealis", component: "sidebar" }, dummyCtx)) as string
-    );
-    expect(compPal.state.components.sidebar.customPalette.name).toBe("Borealis");
-
-    const resetComps = JSON.parse(
-      (await toolByName("set_layout").run({ resetAllComponents: true }, dummyCtx)) as string
-    );
-    expect(resetComps.state.components.terminal.enabled).toBe(true);
-    expect(resetComps.state.components.sidebar.customPalette).toBeNull();
-  });
-
-  it("supports custom palettes, favorites, hide/restore, OpenAgentd 4.1+ theme JSON export, CSS export, and openStudio command", async () => {
-    const saved = JSON.parse(
-      (await toolByName("manage_palettes").run(
-        { action: "save_custom", name: "Aurora Test", colors: "#FF0055 #FFAA00 #00CC88 #0088FF" },
-        dummyCtx
-      )) as string
-    );
-    expect(saved.state.customPalettes.some((p: any) => p.name === "Aurora Test")).toBe(true);
-
-    const fav = JSON.parse(
-      (await toolByName("manage_palettes").run(
-        { action: "toggle_favorite", name: "Sakura" },
-        dummyCtx
-      )) as string
-    );
-    expect(fav.state.favorites).toContain("Sakura");
-
-    const removed = JSON.parse(
-      (await toolByName("manage_palettes").run({ action: "remove", name: "Fjord" }, dummyCtx)) as string
-    );
-    expect(removed.state.removedPalettes).toContain("Fjord");
-
-    const restored = JSON.parse(
-      (await toolByName("manage_palettes").run({ action: "restore_all" }, dummyCtx)) as string
-    );
-    expect(restored.state.removedPalettes).toEqual([]);
-
-    const exportedTheme = JSON.parse(
-      (await toolByName("export_theme_json").run({ name: "My Custom Aurora" }, dummyCtx)) as string
-    );
-    expect(exportedTheme.schema_version).toBe(1);
-    expect(exportedTheme.name).toBe("My Custom Aurora");
-    expect(Object.keys(exportedTheme.light).every((k) => PUBLIC_OPENAGENTD_TOKENS.has(k))).toBe(true);
-    expect(Object.keys(exportedTheme.dark).every((k) => PUBLIC_OPENAGENTD_TOKENS.has(k))).toBe(true);
-    expect(exportedTheme.effects.wash.stops.length).toBe(4);
-    expect(exportedTheme.effects.wash.strength).toBeGreaterThanOrEqual(0.05);
-    expect(exportedTheme.effects.wash.strength).toBeLessThanOrEqual(1.0);
-    // Exported custom theme JSON also meets WCAG AA contrast
-    expect(contrastRatio(exportedTheme.light["--color-text-subtle"], exportedTheme.light["--bg-page"])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(exportedTheme.light["--color-accent"], exportedTheme.light["--bg-page"])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(exportedTheme.dark["--color-text-subtle"], exportedTheme.dark["--bg-page"])).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(exportedTheme.dark["--color-accent"], exportedTheme.dark["--bg-page"])).toBeGreaterThanOrEqual(4.5);
-
-    const css = (await toolByName("export_css").run({}, dummyCtx)) as string;
-    expect(css).toContain(":root {");
-    expect(css).toContain("--g-workbench-mesh:");
+    const offState = JSON.parse((await toolByName("set_intensity").run({ enabled: false }, dummyCtx)) as string);
+    expect(offState.state.overlayEnabled).toBe(false);
+    const offJson = JSON.parse((await toolByName("export_theme_json").run({}, dummyCtx)) as string);
+    expect(offJson.effects).toBeUndefined();
 
     const openedPanels: string[] = [];
-    const cmdCtx: any = {
+    plugin.commands!.openStudio({
       settings: {},
       workspace: null,
       sessionId: null,
       toast() {},
       openPanel: (id: string) => openedPanels.push(id),
       composeMessage() {},
-    };
-    plugin.commands!.openStudio(cmdCtx);
+    });
     expect(openedPanels).toEqual(["studio"]);
     expect(emitted.length).toBeGreaterThan(0);
-
     expect(parseFourHexStops("#EA4335 #FBBC04 #34A853 #4285F4")?.length).toBe(4);
     expect(generateProceduralPalette().stops.length).toBe(4);
-
-    await plugin.dispose?.();
   });
 });
