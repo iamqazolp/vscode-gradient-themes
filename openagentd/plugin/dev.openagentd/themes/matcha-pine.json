@@ -74,7 +74,7 @@
     "--color-tooltip-text": "#E2F2E8",
     "--color-tooltip-border": "#2C4737",
     "--color-error": "#FA9494",
-    "--accent-blue": "#22C55E",
+    "--accent-blue": "#23C85F",
     "--accent-green": "#4ADE80",
     "--accent-orange": "#FBBF24",
     "--accent-pink": "#F472B6",
@@ -113,7 +113,7 @@
           183
         ]
       ],
-      "strength": 0.84
+      "strength": 0.85
     }
   }
 }

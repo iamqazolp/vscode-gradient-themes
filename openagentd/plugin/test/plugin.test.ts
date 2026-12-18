@@ -238,7 +238,25 @@ describe("gradient-themes OpenAgentd 4.1+ plugin", () => {
     const intense = JSON.parse(
       (await toolByName("set_intensity").run({ intensity: 9.5 }, dummyCtx)) as string
     );
-    expect(intense.state.intensity).toBe(3.0);
+    expect(intense.state.intensity).toBe(1.0);
+    const maxExported = JSON.parse(
+      (await toolByName("export_theme_json").run({ name: "Full Wash" }, dummyCtx)) as string
+    );
+    expect(maxExported.effects.wash.strength).toBe(1.0);
+
+    const half = JSON.parse(
+      (await toolByName("set_intensity").run({ intensity: 0.5 }, dummyCtx)) as string
+    );
+    expect(half.state.intensity).toBe(0.5);
+    const halfExported = JSON.parse(
+      (await toolByName("export_theme_json").run({ name: "Half Wash" }, dummyCtx)) as string
+    );
+    expect(halfExported.effects.wash.strength).toBe(0.5);
+
+    const floor = JSON.parse(
+      (await toolByName("set_intensity").run({ intensity: 0.01 }, dummyCtx)) as string
+    );
+    expect(floor.state.intensity).toBe(0.05);
 
     const breathe = JSON.parse(
       (await toolByName("set_breathe").run(

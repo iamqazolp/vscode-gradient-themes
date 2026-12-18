@@ -16,11 +16,11 @@ Open **Gradient Studio** (`Gradient Themes: Open Gradient Studio` / `Mod+Alt+Shi
 - `undo_palette` — restore the previous palette from Studio roll history.
 - `rotate_corners` — rotate the 4 gradient corners clockwise (or `reverse: true` for counter-clockwise) in Studio.
 - `set_overlay_enabled` — turn the soft gradient wash on or off in Studio and exported theme JSON.
-- `set_intensity` — set `intensity` (`0.2` to `3.0`, where `1.0` is `100%`) or pass a `delta` (`0.15` / `-0.15`).
+- `set_intensity` — set OpenAgentd wash strength from `0.05` (`5%`) to `1.0` (`100%`, host maximum) or pass a `delta` (`0.1` / `-0.1`). Maps 1:1 to `effects.wash.strength` in exported theme JSON.
 - `set_breathe` — configure Breathing Aurora preview (`wave`, `pulse`, `shimmer`, `morph`, `speedPct` `20`–`300`) inside Studio.
 - `set_layout` — toggle `seamless` vs. split per-panel mode, switch `syntaxMode` (`"semantic"` or `"palette"`), toggle individual components, or `resetAllComponents: true`.
 - `manage_palettes` — save custom palettes (`save_custom`), star/unstar favorites (`toggle_favorite`), toggle favorites-only rolling (`toggle_fav_only`), remove/restore palettes, toggle `autoOnStartup`, or `reset_classic`.
-- `export_theme_json` — generate a valid, WCAG AA OpenAgentd 4.1+ `schema_version: 1` theme file JSON (with `light`, `dark`, and `effects.wash`) for the active Studio configuration, ready to drop into `~/.config/openagentd/themes/<name>.json`.
+- `export_theme_json` — generate a valid, WCAG AA OpenAgentd 4.1+ `schema_version: 1` theme file JSON (with `light`, `dark`, and `effects.wash`) for the active Studio configuration. Save it to `~/.config/openagentd/themes/<slug>.json`, then select it in **Settings → Appearance** (restart OpenAgentd if the file was just created).
 - `export_css` — return the standalone OpenAgentd CSS custom properties block for the active configuration.
 
 When the user asks for a custom mood (for example "minimal monochrome gray", "cozy warm", or "soft matcha"), either suggest one of the 36 built-in themes in **Settings → Appearance** (like `Gradient — Pure Gray`) or craft 4 harmonious hex stops with `set_palette` and call `export_theme_json` so they have a ready-to-install OpenAgentd 4.1+ theme file.

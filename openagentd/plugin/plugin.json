@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "gradient-themes",
-  "version": "1.1.0",
-  "description": "Soft gradients for OpenAgentd 4.1+ — 36 native light/dark themes with Gradient Wash (6 core pairs + 30 curated & single-color washes, including Pure Gray), Gradient Studio, and theme JSON export.",
+  "version": "1.2.0",
+  "description": "Soft gradients for OpenAgentd 4.1+ — 36 native light/dark themes with Gradient Wash (6 core pairs + 30 curated & single-color washes, including Pure Gray), Custom Theme Builder Studio, and theme JSON export.",
   "author": {
     "name": "iamqazolp",
     "url": "https://github.com/iamqazolp"

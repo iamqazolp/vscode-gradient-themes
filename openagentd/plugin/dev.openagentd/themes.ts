@@ -605,8 +605,8 @@ export function buildOpenAgentdThemeFile(opts: {
     dark["--color-syn-operator"] = dSyn[1];
   }
 
-  const rawStrength = (opts.intensity ?? 1.0) * 0.8;
-  const strength = Math.round(Math.max(0.05, Math.min(1.0, rawStrength)) * 100) / 100;
+  // Map directly onto OpenAgentd's supported wash strength range (0.05..=1.0).
+  const strength = Math.round(Math.max(0.05, Math.min(1.0, opts.intensity ?? 0.85)) * 100) / 100;
   const wash = opts.overlayEnabled !== false ? { stops: opts.stops, strength } : undefined;
 
   const file: OpenAgentdThemeFileJson = {
@@ -764,7 +764,7 @@ export function buildAllShippedThemeFiles(): Array<{ id: string; file: OpenAgent
       lightBaseId: pair.lightBaseId,
       darkBaseId: pair.darkBaseId,
       stops: pair.stops,
-      intensity: 1.05,
+      intensity: 0.85,
       overlayEnabled: true,
     }),
   }));

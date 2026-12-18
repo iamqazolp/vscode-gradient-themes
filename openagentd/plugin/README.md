@@ -17,9 +17,9 @@ Soft 4-color and monochrome single-color gradients, **36 native OpenAgentd 4.1+ 
   - **30 Curated & Single-Color Wash Themes**:
     - **21 Multi-Color Washes**: `Borealis`, `Sakura`, `Matcha Yuzu`, `Iris Dusk`, `Sunset Lagoon`, `Fjord`, `Peach Sorbet`, `Kyoto Autumn`, `Coral Reef`, `Rose Champagne`, `Glacier Aurora`, `Cafe Matcha`, `Neon Pastel`, `Desert Sun`, `Orchid`, `Tokyo Neon`, `Amalfi Citrus`, `Taro Milk Tea`, `Emerald`, `Sangria`, `Sunbeam`.
     - **9 Single-Color Monochrome `Pure` Washes**: **`Pure Gray`** (graphite-to-silver monochrome gradient), `Pure Cyan`, `Pure Peach`, `Pure Indigo`, `Pure Rose`, `Pure Blue`, `Pure Matcha`, `Pure Honey`, `Pure Violet`.
-- **Interactive Gradient Studio + Theme JSON Export**:
+- **Custom Theme Builder Studio + One-Click Export**:
   - Open Studio from the Command Palette (`Gradient Themes: Open Gradient Studio`), `Mod+Alt+Shift+P`, the panel picker, or Plugin Settings.
-  - Craft custom 4-stop gradients (or monochrome single-color washes), preview them live with Breathing Aurora and per-panel toggles, and click **Copy Theme JSON** (`export_theme_json`) to drop a WCAG AA `schema_version: 1` theme straight into `~/.config/openagentd/themes/<name>.json`.
+  - Craft custom 4-stop gradients (or monochrome single-color washes), tune wash strength (`5%–100%`, mapped 1:1 to OpenAgentd's `effects.wash.strength`), toggle Light/Dark preview, and click **Copy Theme JSON** or **Copy Save Command** to save a WCAG AA `schema_version: 1` theme straight into `~/.config/openagentd/themes/<slug>.json`.
 - **Zero Extra Permissions**:
   - Sandboxed Plugin API v2 bundle (`engines.openagentd: ">=4.1.0"`) requesting no network, subprocess, environment, or workspace permissions.
 

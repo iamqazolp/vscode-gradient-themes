@@ -32,6 +32,7 @@ import {
   buildAllShippedThemeFiles,
   buildOpenAgentdThemeFile,
   findThemeByIdOrLabel,
+  slugifyThemeId,
 } from "./themes.ts";
 import { exportOpenAgentdCss } from "./css-export.ts";
 
@@ -114,7 +115,7 @@ export function createDefaultState(): GradientState {
     paletteName: classic.name,
     stops: classic.stops.map((s) => [...s] as RgbTuple) as [RgbTuple, RgbTuple, RgbTuple, RgbTuple],
     angles: { ...DEFAULT_ANGLES },
-    intensity: 1.0,
+    intensity: 0.85,
     seamless: true,
     syntaxMode: "semantic",
     autoOnStartup: false,
@@ -137,8 +138,8 @@ export function createDefaultState(): GradientState {
 
 function clampIntensity(val: number): number {
   const n = Number(val);
-  if (!Number.isFinite(n)) return 1.0;
-  return Math.max(0.2, Math.min(3.0, Math.round(n * 20) / 20));
+  if (!Number.isFinite(n)) return 0.85;
+  return Math.max(0.05, Math.min(1.0, Math.round(n * 20) / 20));
 }
 
 function clampSpeed(val: number): number {
@@ -369,8 +370,18 @@ export function exportOpenAgentdThemeJson(state: GradientState, customName?: str
 export function buildSnapshot(state: GradientState): Json {
   const allPalettes = getAllAvailablePalettes(state);
   const activeTheme = BUILTIN_THEMES.find((t) => t.id === state.themeId) ?? BUILTIN_THEMES[0];
+  const exportName =
+    activeTheme.id === "native"
+      ? `Gradient — ${state.paletteName}`
+      : `${activeTheme.label} · ${state.paletteName}`;
+  const slug = slugifyThemeId(exportName) || "custom-gradient";
   return {
     shippedThemeCount: SHIPPED_THEME_COUNT,
+    exportMeta: {
+      name: exportName.slice(0, 60),
+      slug,
+      installPath: `~/.config/openagentd/themes/${slug}.json`,
+    },
     state: state as unknown as Json,
     activeTheme: {
       id: activeTheme.id,
@@ -695,12 +706,12 @@ const plugin: Plugin = {
 
     defineTool({
       name: "set_intensity",
-      description: "Set gradient overlay strength / brightness from 0.2 (20%) to 3.0 (300%), or adjust by a delta.",
+      description: "Set OpenAgentd wash strength from 0.05 (5%) to 1.0 (100%, host maximum), or adjust by a delta.",
       input: {
         type: "object",
         properties: {
-          intensity: { type: "number", description: "Absolute intensity multiplier between 0.2 and 3.0 (1.0 = 100%)." },
-          delta: { type: "number", description: "Relative adjustment, e.g. 0.15 or -0.15." },
+          intensity: { type: "number", description: "Wash strength between 0.05 and 1.0 (matches OpenAgentd effects.wash.strength 1:1)." },
+          delta: { type: "number", description: "Relative adjustment, e.g. 0.1 or -0.1." },
         },
       },
       run(args: Record<string, unknown>) {
@@ -709,7 +720,7 @@ const plugin: Plugin = {
         } else if (typeof args.delta === "number") {
           currentState.intensity = clampIntensity(currentState.intensity + args.delta);
         } else {
-          throw new Error("Provide 'intensity' (0.2..3.0) or 'delta'.");
+          throw new Error("Provide 'intensity' (0.05..1.0) or 'delta'.");
         }
         syncAllUi(currentState);
         return jsonResult(buildSnapshot(currentState));
@@ -855,7 +866,7 @@ const plugin: Plugin = {
 
     defineTool({
       name: "export_theme_json",
-      description: "Export the current Gradient Studio configuration as an official OpenAgentd 4.1.0 theme file (schema_version: 1 with light/dark tokens and effects.wash) ready to drop into ~/.config/openagentd/themes/.",
+      description: "Export the current Gradient Studio configuration as an official OpenAgentd 4.1+ theme file (schema_version: 1 with light/dark tokens and effects.wash). Save the returned JSON to ~/.config/openagentd/themes/<slug>.json, then pick it in Settings → Appearance (restart OpenAgentd if the file was just created).",
       readOnly: true,
       input: {
         type: "object",

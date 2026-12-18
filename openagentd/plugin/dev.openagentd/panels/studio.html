@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Gradient Studio — OpenAgentd</title>
+  <title>Gradient Studio — OpenAgentd Custom Theme Builder</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -14,13 +14,12 @@
       --border-soft: #e9e3d9;
       --text: #1c1712;
       --text-2: #52473c;
-      --muted: #75685a;
+      --muted: #6b5f51;
       --accent: #2563eb;
       --accent-fg: #ffffff;
       --pill-bg: rgba(28, 23, 18, 0.055);
       --pill-hover: rgba(28, 23, 18, 0.1);
-      --ok: #16a34a;
-      --warn: #d97706;
+      --ok: #15803d;
       --radius: 10px;
       --radius-sm: 7px;
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -35,13 +34,12 @@
       --border-soft: #2c231a;
       --text: #f5ebd8;
       --text-2: #d3c5ad;
-      --muted: #af9f85;
+      --muted: #b0a088;
       --accent: #60a5fa;
       --accent-fg: #0b0f17;
       --pill-bg: rgba(245, 235, 216, 0.07);
       --pill-hover: rgba(245, 235, 216, 0.13);
       --ok: #4ade80;
-      --warn: #fbbf24;
     }
 
     * { box-sizing: border-box; }
@@ -60,7 +58,7 @@
       padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
     }
 
     /* Header */
@@ -135,57 +133,48 @@
       border-color: var(--accent);
       background: color-mix(in srgb, var(--accent) 14%, transparent);
     }
-    button.ok-active {
-      border-color: var(--ok);
-      background: color-mix(in srgb, var(--ok) 15%, transparent);
-    }
 
-    .status-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--muted);
-    }
-    button.ok-active .status-dot { background: var(--ok); }
-
-    /* Host capability notice */
+    /* Info Notice */
     .notice {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 10px;
       padding: 8px 11px;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
+      border: 1px solid color-mix(in srgb, var(--ok) 38%, var(--border));
       background: var(--bg-sub);
       font-size: 11.5px;
       color: var(--text-2);
     }
-    .notice.live {
-      border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+    .notice code {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--pill-bg);
     }
     .badge {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       padding: 2px 7px;
       border-radius: 999px;
       background: var(--pill-bg);
+      color: var(--ok);
       white-space: nowrap;
+      flex-shrink: 0;
     }
-    .badge.live { color: var(--ok); }
-    .badge.preview { color: var(--warn); }
 
-    /* Live Interactive Mini Workspace Preview */
+    /* Live OpenAgentd Mini Preview (faithful 135deg wash + 1px gradient frame) */
     .preview-card {
       border-radius: var(--radius);
       border: 1px solid var(--border);
       overflow: hidden;
       position: relative;
       isolation: isolate;
-      transition: background-color 180ms ease;
+      transition: background-color 150ms ease;
     }
     .preview-mesh {
       position: absolute;
@@ -197,31 +186,37 @@
       position: relative;
       z-index: 1;
       display: grid;
-      grid-template-columns: 116px 1fr;
-      grid-template-rows: 26px 1fr 24px;
+      grid-template-columns: 104px 1fr 92px;
+      grid-template-rows: 28px 1fr;
+      gap: 6px;
+      padding: 6px;
       min-height: 152px;
       font-size: 11px;
     }
-    @media (max-width: 460px) {
-      .preview-shell { grid-template-columns: 84px 1fr; }
+    @media (max-width: 480px) {
+      .preview-shell { grid-template-columns: 82px 1fr; }
+      .pv-dock { display: none !important; }
     }
     .pv-bar {
       grid-column: 1 / -1;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 10px;
-      border-bottom: 1px solid var(--pv-border, rgba(128,128,128,0.18));
+      padding: 0 6px;
       font-size: 10.5px;
+      gap: 8px;
     }
     .pv-dots { display: flex; gap: 5px; }
-    .pv-dots span { width: 8px; height: 8px; border-radius: 50%; opacity: 0.72; }
-    .pv-sidebar {
-      padding: 8px;
-      border-right: 1px solid var(--pv-border, rgba(128,128,128,0.18));
+    .pv-dots span { width: 8px; height: 8px; border-radius: 50%; opacity: 0.78; }
+    .pv-panel {
+      border-radius: 8px;
+      border: 1px solid var(--pv-border, rgba(128,128,128,0.22));
+      padding: 7px;
       display: flex;
       flex-direction: column;
       gap: 5px;
+      min-width: 0;
+      overflow: hidden;
     }
     .pv-item {
       padding: 3px 6px;
@@ -231,34 +226,27 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .pv-main {
-      padding: 8px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      min-width: 0;
-    }
     .pv-code {
       font-family: var(--mono);
-      font-size: 10.5px;
-      line-height: 1.5;
-      padding: 6px 8px;
+      font-size: 10px;
+      line-height: 1.45;
+      padding: 5px 7px;
       border-radius: 6px;
       border: 1px solid var(--pv-border, rgba(128,128,128,0.2));
       overflow: hidden;
     }
-    .pv-sel {
-      border-radius: 3px;
-      padding: 0 3px;
-    }
-    .pv-status {
-      grid-column: 1 / -1;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 10px;
-      border-top: 1px solid var(--pv-border, rgba(128,128,128,0.18));
+    .pv-composer {
+      margin-top: auto;
+      padding: 4px 7px;
+      border-radius: 7px;
       font-size: 10px;
+      border: 1px solid var(--pv-border, rgba(128,128,128,0.25));
+      opacity: 0.92;
+    }
+    .pv-mode-btn {
+      padding: 2px 7px;
+      font-size: 10px;
+      border-radius: 999px;
     }
 
     /* Controls Card */
@@ -275,7 +263,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
     .slider-row {
@@ -287,7 +275,7 @@
     .slider-row label {
       font-size: 11.5px;
       color: var(--text-2);
-      min-width: 72px;
+      min-width: 92px;
       font-weight: 500;
     }
     .slider-row input[type="range"] {
@@ -299,7 +287,7 @@
       font-family: var(--mono);
       font-size: 11px;
       color: var(--muted);
-      min-width: 42px;
+      min-width: 44px;
       text-align: right;
     }
 
@@ -307,6 +295,26 @@
       display: flex;
       flex-wrap: wrap;
       gap: 5px;
+    }
+
+    .install-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--bg);
+      flex-wrap: wrap;
+    }
+    .install-path {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     /* Tabs */
@@ -329,7 +337,7 @@
       border-color: var(--border-soft);
     }
 
-    /* Palette Grid */
+    /* Inputs & Palette Grid */
     .toolbar {
       display: flex;
       align-items: center;
@@ -353,7 +361,7 @@
 
     .palette-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
       gap: 7px;
     }
     .palette-item {
@@ -365,7 +373,7 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
-      transition: border-color 120ms ease, transform 120ms ease;
+      transition: border-color 120ms ease;
     }
     .palette-item:hover { border-color: var(--border); }
     .palette-item.selected {
@@ -373,7 +381,7 @@
       box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
     }
     .swatch {
-      height: 24px;
+      height: 22px;
       border-radius: 5px;
       border: 1px solid rgba(128,128,128,0.16);
     }
@@ -413,6 +421,9 @@
       grid-template-columns: repeat(4, 1fr);
       gap: 6px;
     }
+    @media (max-width: 440px) {
+      .stop-pickers { grid-template-columns: repeat(2, 1fr); }
+    }
     .stop-box {
       display: flex;
       align-items: center;
@@ -436,10 +447,10 @@
       color: var(--text-2);
     }
 
-    /* Built-in Themes Grid */
+    /* Base Themes Grid */
     .theme-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
       gap: 8px;
     }
     .theme-card {
@@ -468,33 +479,6 @@
     .theme-title { font-size: 12px; font-weight: 600; }
     .theme-desc { font-size: 11px; color: var(--muted); }
 
-    /* Components List */
-    .comp-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .comp-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 7px 9px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-soft);
-      background: var(--bg);
-      flex-wrap: wrap;
-    }
-    .comp-info { display: flex; flex-direction: column; min-width: 140px; }
-    .comp-name { font-size: 12px; font-weight: 600; }
-    .comp-tip { font-size: 11px; color: var(--muted); }
-    .comp-swatch {
-      width: 56px;
-      height: 16px;
-      border-radius: 4px;
-      border: 1px solid rgba(128,128,128,0.2);
-    }
-
     /* Export & Shortcuts */
     .shortcut-table {
       width: 100%;
@@ -513,7 +497,7 @@
       border: 1px solid var(--border);
       background: var(--bg);
     }
-    pre.css-box {
+    pre.code-box {
       margin: 0;
       padding: 9px;
       border-radius: var(--radius-sm);
@@ -521,7 +505,7 @@
       background: var(--bg);
       font-family: var(--mono);
       font-size: 11px;
-      max-height: 220px;
+      max-height: 210px;
       overflow: auto;
       white-space: pre-wrap;
       word-break: break-all;
@@ -555,115 +539,102 @@
         <div class="brand-dot" id="brandDot"></div>
         <div>
           <h1>Gradient Studio</h1>
-          <div class="brand-sub" id="subtitle">Loading state…</div>
+          <div class="brand-sub" id="subtitle">Custom Theme Builder for OpenAgentd 4.1+</div>
         </div>
       </div>
       <div class="actions">
-        <button id="btnRoll" class="primary" title="Roll a random 4-color palette in Studio">↻ Roll</button>
-        <button id="btnUndo" title="Previous palette in Studio">↶ Undo</button>
-        <button id="btnRotate" title="Swap corner colors in Studio">⟳ Swap</button>
-        <button id="btnBreathe" title="Toggle Breathing Aurora preview in Studio">
-          <span class="status-dot"></span> Breathe
-        </button>
-        <button id="btnOverlay" title="Toggle Gradient Overlay On / Off in Studio &amp; export">Overlay: On</button>
+        <button id="btnRoll" title="Roll a random 4-color palette">↻ Roll</button>
+        <button id="btnUndo" title="Revert to previous palette">↶ Undo</button>
+        <button id="btnRotate" title="Rotate the 4 gradient stops">⟳ Swap</button>
+        <button id="btnQuickCopyJson" class="primary" title="Copy ready-to-install OpenAgentd 4.1+ theme JSON">Copy Theme JSON</button>
       </div>
     </div>
 
-    <!-- Native OpenAgentd 4.1.0 Themes Notice -->
-    <div class="notice live" id="hostNotice">
-      <span id="hostNoticeText">36 native Gradient themes (6 core pairs + 30 curated &amp; single-color washes, including Pure Gray) are installed in Settings → Appearance. Enable Gradient wash there, or design &amp; export custom theme JSON here.</span>
-      <span class="badge live" id="hostBadge">36 Native 4.1+ Themes</span>
+    <!-- Honest Sandbox Explanation + How to Apply -->
+    <div class="notice">
+      <span>
+        <strong id="shippedCountLabel">36 native Gradient themes</strong> (including Pure Gray) are ready in <strong>Settings → Appearance</strong> — pick one there and turn on <strong>Gradient wash</strong>. OpenAgentd sandboxes plugin panels, so use this Studio to design &amp; export custom themes into <code>~/.config/openagentd/themes/</code>.
+      </span>
+      <span class="badge">Theme Builder</span>
     </div>
 
-    <!-- Live Interactive OpenAgentd Mini Preview -->
+    <!-- Faithful OpenAgentd 4.1+ Live Preview (Sidebar + Chat + Right Dock) -->
     <div class="preview-card" id="previewCard">
       <div class="preview-mesh" id="previewMesh"></div>
-      <div class="preview-shell" id="previewShell">
-        <div class="pv-bar" id="pvBar">
+      <div class="preview-shell">
+        <div class="pv-bar">
           <div class="pv-dots">
             <span style="background:#ef4444"></span>
             <span style="background:#f59e0b"></span>
             <span style="background:#22c55e"></span>
           </div>
-          <span id="pvTitle">OpenAgentd · Gradient Classic</span>
-          <span id="pvModeTag">Seamless</span>
+          <span id="pvTitle">Gradient — Gradient Classic</span>
+          <button id="btnPreviewPolarity" class="pv-mode-btn" type="button" title="Toggle Light / Dark preview">Preview: Light</button>
         </div>
-        <div class="pv-sidebar" id="pvSidebar">
+        <div class="pv-panel" id="pvSidebar">
           <div class="pv-item" id="pvNav1">● Sessions</div>
           <div class="pv-item" id="pvNav2">  gradient-themes</div>
-          <div class="pv-item" id="pvNav3">  review-dock</div>
+          <div class="pv-item" id="pvNav3">  pure-gray</div>
         </div>
-        <div class="pv-main" id="pvMain">
-          <div id="pvMsg">Soft 4-color aurora wash draped over your OpenAgentd workspace.</div>
+        <div class="pv-panel" id="pvMain">
+          <div id="pvMsg" style="font-size:10.5px;">Faithful OpenAgentd <code>135deg</code> wash preview (alpha = 0.18 × strength).</div>
           <div class="pv-code" id="pvCode">
-            <span id="synKw">export const</span> <span id="synFn">aurora</span> = (<span id="synTy">stops</span>) <span id="synOp">=&gt;</span> <span class="pv-sel" id="pvSel"><span id="synStr">"soft wash"</span></span> <span id="synCom">// 10 FPS</span>
+            <span id="synKw">const</span> <span id="synFn">wash</span> = (<span id="synTy">stops</span>) <span id="synOp">=&gt;</span> <span id="synStr">"seamless"</span> <span id="synCom">// AA</span>
           </div>
+          <div class="pv-composer" id="pvComposer">Ask anything…</div>
         </div>
-        <div class="pv-status" id="pvStatus">
-          <span id="pvStatusLeft">↻ Gradient Classic</span>
-          <span id="pvStatusRight">Breathe: Off · 100%</span>
+        <div class="pv-panel pv-dock" id="pvDock">
+          <div style="font-size:10px;opacity:0.7;">Canvas</div>
+          <div style="margin:auto;font-size:9.5px;opacity:0.55;text-align:center;">Dock</div>
         </div>
       </div>
     </div>
 
-    <!-- Master Intensity, Layout & Breathing Controls -->
+    <!-- Controls That Directly Affect Exported OpenAgentd Theme JSON -->
     <div class="card">
       <div class="slider-row">
-        <label for="intensitySlider">Intensity</label>
-        <input id="intensitySlider" type="range" min="20" max="300" step="5" value="100" />
-        <span class="slider-val" id="intensityVal">100%</span>
+        <label for="intensitySlider">Wash Strength</label>
+        <input id="intensitySlider" type="range" min="5" max="100" step="5" value="85" />
+        <span class="slider-val" id="intensityVal">85%</span>
       </div>
 
       <div class="row">
         <div class="chip-group">
-          <button id="btnSeamless" title="One unified wash across all panels vs split per-panel gradients">Seamless</button>
-          <button id="btnSyntax" title="Switch code syntax between theme semantic and active palette">Syntax: Semantic</button>
+          <button id="btnOverlay" title="Include or omit effects.wash in exported theme JSON">Wash: On</button>
+          <button id="btnSyntax" title="Switch exported code syntax between base theme semantic or active 4-stop palette">Syntax: Semantic</button>
           <button id="btnFavOnly" title="Only roll from starred favorite palettes">★ Favs Only</button>
-          <button id="btnStartup" title="Roll a fresh palette automatically when OpenAgentd starts">Auto Startup</button>
-        </div>
-        <div class="chip-group">
           <button id="btnResetClassic" title="Reset palette to Gradient Classic">Reset Classic</button>
         </div>
       </div>
 
-      <!-- Breathing Aurora Sub-Controls -->
-      <div class="row" style="padding-top:6px;border-top:1px solid var(--border-soft);">
+      <!-- One-click Save to ~/.config/openagentd/themes/ -->
+      <div class="install-strip">
+        <span class="install-path" id="installPathText">~/.config/openagentd/themes/gradient-classic.json</span>
         <div class="chip-group">
-          <button id="btnWave" title="Drift 4 radial focal points & angles">Full Wave</button>
-          <button id="btnPulse" title="Gentle inhale/exhale opacity modulation">Pulse</button>
-          <button id="btnShimmer" title="Smooth circular color stop flow">Shimmer</button>
-          <button id="btnMorph" title="Smoothly crossfade between palettes">Auto-Morph</button>
-        </div>
-        <div class="slider-row" style="width:auto;min-width:190px;flex:1;">
-          <label for="speedSlider" style="min-width:44px;">Speed</label>
-          <input id="speedSlider" type="range" min="20" max="300" step="5" value="100" />
-          <span class="slider-val" id="speedVal">100%</span>
+          <button id="btnCopyInstallCmd" title="Copy a one-line terminal command that saves this theme into ~/.config/openagentd/themes/">Copy Save Command</button>
+          <button id="btnOpenExportTab">Inspect JSON</button>
         </div>
       </div>
     </div>
 
     <!-- Navigation Tabs -->
     <div class="tabs">
-      <button class="tab-btn active" data-tab="palettes">Palettes (31+)</button>
-      <button class="tab-btn" data-tab="themes">Built-in Themes (12)</button>
-      <button class="tab-btn" data-tab="components">Per-Panel (7)</button>
-      <button class="tab-btn" data-tab="export">Export &amp; Shortcuts</button>
+      <button class="tab-btn active" data-tab="palettes">Palettes (31)</button>
+      <button class="tab-btn" data-tab="themes">Base Theme Tokens (12)</button>
+      <button class="tab-btn" data-tab="export">Export JSON &amp; CSS</button>
     </div>
 
-    <!-- TAB 1: Palettes & Custom Builder -->
+    <!-- TAB 1: Palettes & Custom 4-Stop Builder -->
     <section class="card" id="tab-palettes">
       <div class="toolbar">
         <div class="chip-group" id="catFilters">
           <button class="active" data-cat="all">All</button>
-          <button data-cat="curated">Curated</button>
-          <button data-cat="pure">Pure</button>
+          <button data-cat="curated">Multi-Color</button>
+          <button data-cat="pure">Single-Color (Pure)</button>
           <button data-cat="favorites">★ Favorites</button>
           <button data-cat="custom">Custom</button>
         </div>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <input id="paletteSearch" type="search" placeholder="Filter palettes…" style="width:150px;" />
-          <button id="btnTargetComp" title="Apply clicked palette to All or a specific component">Target: All</button>
-        </div>
+        <input id="paletteSearch" type="search" placeholder="Filter palettes…" style="width:155px;" />
       </div>
 
       <div class="palette-grid" id="paletteGrid"></div>
@@ -676,7 +647,7 @@
       <!-- Custom 4-Stop Palette Builder -->
       <div class="builder">
         <div class="row">
-          <strong style="font-size:12px;">Custom 4-Color Builder</strong>
+          <strong style="font-size:12px;">Custom 4-Stop Gradient Builder</strong>
           <div class="chip-group">
             <button id="btnRollProcedural">Procedural Roll</button>
             <button id="btnSaveCustom" class="primary">Save Palette</button>
@@ -689,64 +660,53 @@
           <label class="stop-box"><input type="color" id="pick3" value="#4285F4" /><span id="hex3">#4285F4</span></label>
         </div>
         <div class="row">
-          <input id="customNameInput" type="text" placeholder="Custom palette name (e.g. Midnight Mint)" style="flex:1;min-width:140px;" />
-          <input id="hexPasteInput" type="text" placeholder="Paste 4 hexes: #EA4335 #FBBC04 #34A853 #4285F4" style="flex:1.4;min-width:190px;" />
+          <input id="customNameInput" type="text" placeholder="Custom theme name (e.g. Steel Forge)" style="flex:1;min-width:140px;" />
+          <input id="hexPasteInput" type="text" placeholder="Paste 4 hexes: #52525B #71717A #A1A1AA #D4D4D8" style="flex:1.4;min-width:190px;" />
           <button id="btnApplyHexes">Apply Hexes</button>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: 12 Built-in Themes -->
+    <!-- TAB 2: Base Light/Dark Token Pair -->
     <section class="card hidden" id="tab-themes">
       <div class="row">
         <div>
-          <strong style="font-size:12.5px;">Built-in Gradient Themes</strong>
-          <div style="font-size:11px;color:var(--muted);">Pick any of the 12 built-in themes or keep Native OpenAgentd Paper underneath.</div>
+          <strong style="font-size:12.5px;">Base Light / Dark Theme Tokens</strong>
+          <div style="font-size:11px;color:var(--muted);">Choose the underlying token pair (surface, text, accent, syntax) for your exported OpenAgentd theme JSON.</div>
         </div>
-        <button id="btnRandomTheme">🎲 Random Theme</button>
+        <button id="btnRandomTheme">🎲 Random Base</button>
       </div>
       <div class="theme-grid" id="themeGrid"></div>
     </section>
 
-    <!-- TAB 3: Per-Component Controls -->
-    <section class="card hidden" id="tab-components">
-      <div class="row">
-        <div>
-          <strong style="font-size:12.5px;">Per-Panel Controls (7 Components)</strong>
-          <div style="font-size:11px;color:var(--muted);">Toggle individual panels or assign each surface its own 4-color wash.</div>
-        </div>
-        <button id="btnResetComponents">Reset All Components</button>
-      </div>
-      <div class="comp-list" id="compList"></div>
-    </section>
-
-    <!-- TAB 4: Export Theme JSON, CSS & Shortcuts -->
+    <!-- TAB 3: Export OpenAgentd 4.1+ Theme JSON, CSS & Shortcut -->
     <section class="card hidden" id="tab-export">
       <div class="row">
-        <strong style="font-size:12.5px;">Keyboard Shortcuts (Rebindable in OpenAgentd Settings)</strong>
-      </div>
-      <table class="shortcut-table" id="shortcutTable"></table>
-
-      <div class="row" style="margin-top:6px;">
         <div>
-          <strong style="font-size:12.5px;">OpenAgentd 4.1.0 Theme JSON Export</strong>
-          <div style="font-size:11px;color:var(--muted);">Drop into <code>~/.config/openagentd/themes/&lt;name&gt;.json</code> to add any custom 4-color gradient to Settings → Appearance.</div>
+          <strong style="font-size:12.5px;">OpenAgentd 4.1+ Theme JSON (<code>schema_version: 1</code>)</strong>
+          <div style="font-size:11px;color:var(--muted);">Save to <code id="exportHintPath">~/.config/openagentd/themes/custom-gradient.json</code>, then select it in <strong>Settings → Appearance</strong> (restart OpenAgentd if newly created).</div>
         </div>
         <div class="chip-group">
           <button id="btnRefreshThemeJson">Refresh</button>
+          <button id="btnCopyInstallCmd2">Copy Save Command</button>
           <button id="btnCopyThemeJson" class="primary">Copy Theme JSON</button>
         </div>
       </div>
-      <pre class="css-box" id="themeJsonExportBox">Click Refresh to generate OpenAgentd theme JSON…</pre>
+      <pre class="code-box" id="themeJsonExportBox">Click Refresh to generate OpenAgentd theme JSON…</pre>
 
-      <div class="row" style="margin-top:6px;">
-        <strong style="font-size:12.5px;">Standalone OpenAgentd CSS Export</strong>
+      <div class="row" style="margin-top:4px;">
+        <strong style="font-size:12.5px;">Keyboard Shortcut (Rebindable in OpenAgentd Settings)</strong>
+      </div>
+      <table class="shortcut-table" id="shortcutTable"></table>
+
+      <div class="row" style="margin-top:4px;">
+        <strong style="font-size:12.5px;">Standalone CSS Export</strong>
         <div class="chip-group">
           <button id="btnRefreshCss">Refresh</button>
           <button id="btnCopyCss">Copy CSS</button>
         </div>
       </div>
-      <pre class="css-box" id="cssExportBox">Click Refresh to generate CSS…</pre>
+      <pre class="code-box" id="cssExportBox">Click Refresh to generate CSS…</pre>
     </section>
   </div>
 
@@ -761,9 +721,7 @@
       let snapshot = null;
       let activeTab = "palettes";
       let activeCategory = "all";
-      let targetComponent = "all";
-      let previewPhase = 0;
-      let previewTimer = null;
+      let previewPolarity = "light"; // tracks host or manual Light/Dark preview toggle
 
       function rpc(method, params) {
         const id = nextId++;
@@ -777,8 +735,7 @@
           const msg = (res.content || []).map((b) => b.text || "").join("\n") || "Tool failed";
           throw new Error(msg);
         }
-        const text = (res && res.content ? res.content : []).map((b) => b.text || "").join("\n");
-        return text;
+        return (res && res.content ? res.content : []).map((b) => b.text || "").join("\n");
       }
 
       function showToast(msg) {
@@ -786,11 +743,14 @@
         el.textContent = msg;
         el.classList.add("show");
         clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => el.classList.remove("show"), 1800);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2000);
       }
 
       function applyHostPolarity(theme) {
-        document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
+        const pol = theme === "dark" ? "dark" : "light";
+        document.documentElement.dataset.theme = pol;
+        previewPolarity = pol;
+        if (snapshot) paintMiniPreview();
       }
 
       window.addEventListener("message", (event) => {
@@ -822,181 +782,151 @@
         if (c.length !== 6) return [66, 133, 244];
         return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
       }
-      function rgba(rgb, a) {
-        return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.max(0.02, Math.min(0.78, a)).toFixed(2)})`;
-      }
       function swatchCss(stops) {
         return `linear-gradient(90deg, ${stops.map(rgbToHex).join(", ")})`;
       }
-      function lerpRgb(a, b, t) {
-        return [
-          Math.round(a[0] + (b[0] - a[0]) * t),
-          Math.round(a[1] + (b[1] - a[1]) * t),
-          Math.round(a[2] + (b[2] - a[2]) * t),
-        ];
-      }
-      function shiftStops(stops, phase) {
-        const shift = ((phase % 4) + 4) % 4;
-        const idx = Math.floor(shift);
-        const frac = shift - idx;
-        return [0, 1, 2, 3].map((i) => lerpRgb(stops[(i + idx) % 4], stops[(i + idx + 1) % 4], frac));
+      function slugify(str) {
+        return String(str || "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .replace(/--+/g, "-") || "custom-gradient";
       }
 
-      function paintMiniPreview(phase) {
+      function getEffectiveExportMeta() {
+        const typed = document.getElementById("customNameInput").value.trim();
+        if (typed) {
+          const slug = slugify(typed);
+          return {
+            name: typed.slice(0, 60),
+            slug,
+            installPath: `~/.config/openagentd/themes/${slug}.json`,
+          };
+        }
+        return (
+          snapshot?.exportMeta || {
+            name: "Custom Gradient",
+            slug: "custom-gradient",
+            installPath: "~/.config/openagentd/themes/custom-gradient.json",
+          }
+        );
+      }
+
+      function paintMiniPreview() {
         if (!snapshot) return;
         const st = snapshot.state;
         const theme = snapshot.activeTheme;
         const tokens = theme.tokens || {};
-        const isDark = theme.appearance === "dark" || (theme.appearance === null && document.documentElement.dataset.theme === "dark");
+        const isDark = previewPolarity === "dark";
 
-        const bgPage = tokens["--bg-page"] || (isDark ? "#15110D" : "#FBF9F5");
-        const bgSide = tokens["--bg-sidebar"] || (isDark ? "#110D0A" : "#F5F2EC");
-        const fg = tokens["--color-text"] || (isDark ? "#F5EBD8" : "#1C1712");
-        const fg2 = tokens["--color-text-2"] || (isDark ? "#D3C5AD" : "#473D33");
-        const border = tokens["--color-border-subtle"] || (isDark ? "#2C231A" : "#E9E3D9");
+        const bgStage = isDark ? "#0C0D12" : "#EEF2F7";
+        const bgPage = theme.appearance === previewPolarity && tokens["--bg-page"]
+          ? tokens["--bg-page"]
+          : (isDark ? "#15110D" : "#FFFFFF");
+        const fg = theme.appearance === previewPolarity && tokens["--color-text"]
+          ? tokens["--color-text"]
+          : (isDark ? "#F5EBD8" : "#14202E");
+        const fg2 = theme.appearance === previewPolarity && tokens["--color-text-2"]
+          ? tokens["--color-text-2"]
+          : (isDark ? "#C4C4CC" : "#3F556B");
+        const border = isDark ? "rgba(230,237,245,0.16)" : "rgba(20,32,46,0.14)";
 
         const card = document.getElementById("previewCard");
         const mesh = document.getElementById("previewMesh");
-        card.style.backgroundColor = bgPage;
+        card.style.backgroundColor = bgStage;
         card.style.color = fg;
         card.style.setProperty("--pv-border", border);
 
-        const breatheOn = st.overlayEnabled && st.breathe.enabled;
-        const liveStops = breatheOn && st.breathe.shimmer ? shiftStops(st.stops, phase * 0.16) : st.stops;
-        const kBase = st.intensity || 1;
-        const k = breatheOn && st.breathe.pulse ? Math.max(0.15, Math.min(3.4, kBase * (1 + Math.sin(phase * 0.78) * 0.24))) : kBase;
-        const p1x = breatheOn && st.breathe.wave ? 15 + Math.sin(phase * 0.9) * 14 : 15;
-        const p1y = breatheOn && st.breathe.wave ? 15 + Math.sin(phase * 0.75) * 13 : 15;
-        const p2x = breatheOn && st.breathe.wave ? 85 - Math.sin(phase * 0.85) * 14 : 85;
-        const p2y = breatheOn && st.breathe.wave ? 25 + Math.sin(phase * 1.05) * 14 : 25;
-        const p3x = breatheOn && st.breathe.wave ? 25 + Math.sin(phase * 0.7) * 14 : 25;
-        const p3y = breatheOn && st.breathe.wave ? 85 - Math.sin(phase * 0.8) * 13 : 85;
-        const p4x = breatheOn && st.breathe.wave ? 85 - Math.sin(phase * 0.65) * 14 : 85;
-        const p4y = breatheOn && st.breathe.wave ? 85 - Math.sin(phase * 0.95) * 13 : 85;
+        // Exact OpenAgentd 4.1+ wash formula: alpha = clamp(0.02, 0.3, 0.18 * strength)
+        const strength = Math.max(0.05, Math.min(1.0, Number(st.intensity) || 0.85));
+        const alpha = Math.max(0.02, Math.min(0.3, 0.18 * strength));
+        const borderAlpha = Math.max(0.28, Math.min(0.72, 0.52 * Math.max(0.6, strength)));
+        const washGrad = `linear-gradient(135deg, ${st.stops.map((c) => `rgba(${c[0]},${c[1]},${c[2]},${alpha.toFixed(3)})`).join(", ")})`;
+        const borderGrad = `linear-gradient(135deg, ${st.stops.map((c) => `rgba(${c[0]},${c[1]},${c[2]},${borderAlpha.toFixed(3)})`).join(", ")})`;
 
-        const [c1, c2, c3, c4] = liveStops;
-        if (st.overlayEnabled) {
-          mesh.style.backgroundImage = [
-            `radial-gradient(ellipse 75% 55% at ${p1x.toFixed(0)}% ${p1y.toFixed(0)}%, ${rgba(c1, 0.22 * k)} 0%, transparent 70%)`,
-            `radial-gradient(ellipse 65% 75% at ${p2x.toFixed(0)}% ${p2y.toFixed(0)}%, ${rgba(c2, 0.22 * k)} 0%, transparent 72%)`,
-            `radial-gradient(ellipse 75% 60% at ${p3x.toFixed(0)}% ${p3y.toFixed(0)}%, ${rgba(c3, 0.22 * k)} 0%, transparent 72%)`,
-            `radial-gradient(ellipse 70% 70% at ${p4x.toFixed(0)}% ${p4y.toFixed(0)}%, ${rgba(c4, 0.26 * k)} 0%, transparent 75%)`,
-            `linear-gradient(${st.angles.base}deg, ${rgba(c1, 0.14 * k)} 0%, ${rgba(c2, 0.11 * k)} 33%, ${rgba(c3, 0.11 * k)} 66%, ${rgba(c4, 0.16 * k)} 100%)`,
-          ].join(", ");
-        } else {
-          mesh.style.backgroundImage = "none";
+        mesh.style.backgroundImage = st.overlayEnabled ? washGrad : "none";
+
+        const panelBg = st.overlayEnabled
+          ? `${washGrad}, linear-gradient(${bgPage}, ${bgPage}), ${borderGrad}`
+          : bgPage;
+
+        for (const id of ["pvSidebar", "pvMain", "pvDock"]) {
+          const el = document.getElementById(id);
+          if (st.overlayEnabled) {
+            el.style.borderColor = "transparent";
+            el.style.backgroundImage = panelBg;
+            el.style.backgroundOrigin = "padding-box, padding-box, border-box";
+            el.style.backgroundClip = "padding-box, padding-box, border-box";
+            el.style.backgroundColor = "transparent";
+          } else {
+            el.style.borderColor = border;
+            el.style.backgroundImage = "none";
+            el.style.backgroundColor = bgPage;
+          }
         }
 
-        const pvBar = document.getElementById("pvBar");
-        const pvSide = document.getElementById("pvSidebar");
-        const pvStatus = document.getElementById("pvStatus");
-        const pvSel = document.getElementById("pvSel");
+        const pvComposer = document.getElementById("pvComposer");
+        pvComposer.style.borderColor = st.overlayEnabled ? "transparent" : border;
+        pvComposer.style.backgroundImage = st.overlayEnabled
+          ? `${washGrad}, linear-gradient(${bgPage}, ${bgPage}), ${borderGrad}`
+          : "none";
+        pvComposer.style.backgroundOrigin = "padding-box, padding-box, border-box";
+        pvComposer.style.backgroundClip = "padding-box, padding-box, border-box";
 
-        pvBar.style.background = st.overlayEnabled && !st.seamless && st.components.bars.enabled
-          ? `linear-gradient(90deg, ${rgba(c1, 0.22 * k)}, ${rgba(c2, 0.16 * k)}, ${rgba(c3, 0.16 * k)}, ${rgba(c4, 0.22 * k)})`
-          : "transparent";
-        pvStatus.style.background = pvBar.style.background;
-        pvSide.style.background = !st.overlayEnabled || !st.components.sidebar.enabled
-          ? bgSide
-          : st.components.sidebar.customPalette
-          ? `linear-gradient(165deg, ${rgba(st.components.sidebar.customPalette.stops[0], 0.2 * k)}, ${rgba(st.components.sidebar.customPalette.stops[3], 0.22 * k)})`
-          : st.seamless
-          ? "transparent"
-          : `linear-gradient(165deg, ${rgba(c1, 0.18 * k)}, ${rgba(c4, 0.18 * k)})`;
+        const pvNav1 = document.getElementById("pvNav1");
+        pvNav1.style.backgroundColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(20,32,46,0.06)";
 
-        pvSel.style.background = st.overlayEnabled && st.components.selection.enabled
-          ? `linear-gradient(90deg, ${rgba(c1, 0.3 * k)}, ${rgba(c2, 0.25 * k)}, ${rgba(c3, 0.25 * k)}, ${rgba(c4, 0.32 * k)})`
-          : "transparent";
-
-        const usePalSyn = st.overlayEnabled && st.components.syntax.enabled && st.syntaxMode === "palette";
-        document.getElementById("synKw").style.color = usePalSyn ? rgbToHex(c1) : (tokens["--color-syn-keyword"] || (isDark ? "#C9A8E0" : "#7A3B8F"));
-        document.getElementById("synFn").style.color = usePalSyn ? rgbToHex(c4) : (tokens["--color-syn-function"] || (isDark ? "#8EC3E6" : "#026F9E"));
-        document.getElementById("synTy").style.color = usePalSyn ? rgbToHex(c2) : (tokens["--color-syn-type"] || (isDark ? "#FCC780" : "#A04A07"));
-        document.getElementById("synStr").style.color = usePalSyn ? rgbToHex(c3) : (tokens["--color-syn-string"] || (isDark ? "#A9D18E" : "#15702F"));
+        const usePalSyn = st.overlayEnabled && st.syntaxMode === "palette";
+        document.getElementById("synKw").style.color = usePalSyn ? rgbToHex(st.stops[0]) : (isDark ? "#C9A8E0" : "#7A3B8F");
+        document.getElementById("synFn").style.color = usePalSyn ? rgbToHex(st.stops[3]) : (isDark ? "#8EC3E6" : "#1B5299");
+        document.getElementById("synTy").style.color = usePalSyn ? rgbToHex(st.stops[1]) : (isDark ? "#FCC780" : "#7D5914");
+        document.getElementById("synStr").style.color = usePalSyn ? rgbToHex(st.stops[2]) : (isDark ? "#A9D18E" : "#1D683B");
         document.getElementById("synOp").style.color = fg2;
-        document.getElementById("synCom").style.color = tokens["--color-syn-comment"] || (isDark ? "#AF9F85" : "#6B5F51");
+        document.getElementById("synCom").style.color = isDark ? "#96A8BE" : "#4A5E73";
 
-        document.getElementById("pvTitle").textContent = `${theme.label} · ${st.overlayEnabled ? st.paletteName : "Overlay Off"}`;
-        document.getElementById("pvModeTag").textContent = st.seamless ? "Seamless" : "Split Panels";
-        document.getElementById("pvStatusLeft").textContent = st.overlayEnabled ? `↻ ${st.paletteName}` : "↻ Overlay Off";
-        document.getElementById("pvStatusRight").textContent = `Breathe: ${st.breathe.enabled ? "On" : "Off"} · ${Math.round(st.intensity * 100)}%`;
-      }
-
-      function syncPreviewAnimation() {
-        if (previewTimer) {
-          clearInterval(previewTimer);
-          previewTimer = null;
-        }
-        if (snapshot && snapshot.state.overlayEnabled && snapshot.state.breathe.enabled) {
-          previewTimer = setInterval(() => {
-            if (document.hidden) return;
-            const speed = (snapshot.state.breathe.speedPct || 100) / 100;
-            previewPhase += 0.05 * speed;
-            paintMiniPreview(previewPhase);
-          }, 100);
-        } else {
-          paintMiniPreview(previewPhase);
-        }
+        const meta = getEffectiveExportMeta();
+        document.getElementById("pvTitle").textContent = `${meta.name} · ${st.overlayEnabled ? Math.round(strength * 100) + "% wash" : "Wash Off"}`;
+        document.getElementById("btnPreviewPolarity").textContent = `Preview: ${isDark ? "Dark" : "Light"}`;
       }
 
       function render() {
         if (!snapshot) return;
         const st = snapshot.state;
-        const theme = snapshot.activeTheme;
+        const meta = getEffectiveExportMeta();
 
         document.getElementById("brandDot").style.background = swatchCss(st.stops);
-        document.getElementById("subtitle").textContent = `${theme.label} · ${st.overlayEnabled ? st.paletteName : "Overlay Off"}`;
+        document.getElementById("subtitle").textContent = `${meta.name} · ${st.overlayEnabled ? Math.round(st.intensity * 100) + "% wash" : "Wash Off"}`;
+        document.getElementById("shippedCountLabel").textContent = `${snapshot.shippedThemeCount || 36} native Gradient themes`;
 
         document.getElementById("btnUndo").disabled = !st.history || st.history.length === 0;
-        const btnBreathe = document.getElementById("btnBreathe");
-        btnBreathe.classList.toggle("ok-active", st.breathe.enabled && st.overlayEnabled);
-        document.getElementById("btnOverlay").textContent = st.overlayEnabled ? "Overlay: On" : "Overlay: Off";
+        document.getElementById("btnOverlay").textContent = st.overlayEnabled ? "Wash: On" : "Wash: Off";
         document.getElementById("btnOverlay").classList.toggle("active", st.overlayEnabled);
 
-        const notice = document.getElementById("hostNotice");
-        const noticeText = document.getElementById("hostNoticeText");
-        const badge = document.getElementById("hostBadge");
-        const count = snapshot.shippedThemeCount || 36;
-        notice.classList.add("live");
-        badge.className = "badge live";
-        badge.textContent = `${count} Native 4.1+ Themes`;
-        noticeText.textContent = `${count} native Gradient themes (6 core pairs + 30 curated & single-color washes, including Pure Gray) are in Settings → Appearance. Enable Gradient wash there, or craft & export custom theme JSON here.`;
-
-        const pct = Math.round(st.intensity * 100);
+        const pct = Math.max(5, Math.min(100, Math.round(st.intensity * 100)));
         document.getElementById("intensitySlider").value = String(pct);
         document.getElementById("intensityVal").textContent = `${pct}%`;
 
-        document.getElementById("btnSeamless").textContent = st.seamless ? "Seamless: On" : "Split Panels";
-        document.getElementById("btnSeamless").classList.toggle("active", st.seamless);
         document.getElementById("btnSyntax").textContent = st.syntaxMode === "palette" ? "Syntax: Palette" : "Syntax: Semantic";
         document.getElementById("btnSyntax").classList.toggle("active", st.syntaxMode === "palette");
         document.getElementById("btnFavOnly").classList.toggle("active", st.favOnly);
-        document.getElementById("btnStartup").classList.toggle("active", st.autoOnStartup);
 
-        document.getElementById("btnWave").classList.toggle("active", st.breathe.wave);
-        document.getElementById("btnPulse").classList.toggle("active", st.breathe.pulse);
-        document.getElementById("btnShimmer").classList.toggle("active", st.breathe.shimmer);
-        document.getElementById("btnMorph").classList.toggle("active", st.breathe.morph);
-        document.getElementById("speedSlider").value = String(st.breathe.speedPct);
-        document.getElementById("speedVal").textContent = `${st.breathe.speedPct}%`;
+        document.getElementById("installPathText").textContent = meta.installPath;
+        document.getElementById("exportHintPath").textContent = meta.installPath;
 
-        // Sync 4 stop pickers
         for (let i = 0; i < 4; i++) {
           const hex = rgbToHex(st.stops[i]);
           document.getElementById(`pick${i}`).value = hex;
           document.getElementById(`hex${i}`).textContent = hex;
         }
 
-        const compLabel = targetComponent === "all"
-          ? "All"
-          : (snapshot.components.find((c) => c.key === targetComponent)?.label || targetComponent);
-        document.getElementById("btnTargetComp").textContent = `Target: ${compLabel}`;
-
         renderPalettes();
         renderThemes();
-        renderComponents();
         renderShortcuts();
-        syncPreviewAnimation();
+        paintMiniPreview();
+        if (activeTab === "export") {
+          void refreshThemeJsonExport();
+          void refreshCssExport();
+        }
       }
 
       function renderPalettes() {
@@ -1015,17 +945,13 @@
 
         grid.innerHTML = "";
         for (const p of filtered) {
-          const isSelected = targetComponent === "all"
-            ? st.overlayEnabled && st.paletteName === p.name
-            : st.components[targetComponent]?.customPalette?.name === p.name;
-
+          const isSelected = st.overlayEnabled && st.paletteName === p.name;
           const card = document.createElement("div");
           card.className = "palette-item" + (isSelected ? " selected" : "");
           card.addEventListener("click", () => runAndRender("set_palette", {
             name: p.name,
             stops: p.stops,
-            component: targetComponent,
-          }, `Applied ${p.name}`));
+          }, `Previewing ${p.name}`));
 
           const sw = document.createElement("div");
           sw.className = "swatch";
@@ -1075,7 +1001,7 @@
         const restoreRow = document.getElementById("restoreRow");
         if (removed.length > 0) {
           restoreRow.style.display = "flex";
-          document.getElementById("removedCountText").textContent = `${removed.length} built-in palette(s) hidden`;
+          document.getElementById("removedCountText").textContent = `${removed.length} palette(s) hidden`;
         } else {
           restoreRow.style.display = "none";
         }
@@ -1088,7 +1014,7 @@
         for (const t of snapshot.themes) {
           const card = document.createElement("div");
           card.className = "theme-card" + (t.id === activeId ? " selected" : "");
-          card.addEventListener("click", () => runAndRender("set_theme", { theme: t.id }, `Theme: ${t.label}`));
+          card.addEventListener("click", () => runAndRender("set_theme", { theme: t.id }, `Base tokens: ${t.label}`));
 
           const bars = document.createElement("div");
           bars.className = "theme-bars";
@@ -1113,66 +1039,6 @@
         }
       }
 
-      function renderComponents() {
-        const list = document.getElementById("compList");
-        const st = snapshot.state;
-        list.innerHTML = "";
-        for (const def of snapshot.components) {
-          const cfg = st.components[def.key];
-          const row = document.createElement("div");
-          row.className = "comp-row";
-
-          const info = document.createElement("div");
-          info.className = "comp-info";
-          info.innerHTML = `<span class="comp-name">${def.label}</span><span class="comp-tip">${def.tip}</span>`;
-
-          const controls = document.createElement("div");
-          controls.className = "chip-group";
-          controls.style.alignItems = "center";
-
-          const sw = document.createElement("div");
-          sw.className = "comp-swatch";
-          sw.style.background = cfg.enabled
-            ? swatchCss(cfg.customPalette ? cfg.customPalette.stops : st.stops)
-            : "repeating-linear-gradient(45deg, rgba(128,128,128,0.15) 0 4px, transparent 4px 8px)";
-          sw.title = cfg.customPalette ? `Custom: ${cfg.customPalette.name}` : "Unified palette";
-          controls.appendChild(sw);
-
-          const toggleBtn = document.createElement("button");
-          toggleBtn.textContent = cfg.enabled ? "On" : "Off";
-          toggleBtn.classList.toggle("active", cfg.enabled);
-          toggleBtn.addEventListener("click", () => runAndRender("set_layout", {
-            component: def.key,
-            componentEnabled: !cfg.enabled,
-          }));
-          controls.appendChild(toggleBtn);
-
-          const pickBtn = document.createElement("button");
-          pickBtn.textContent = cfg.customPalette ? cfg.customPalette.name : "Pick Palette";
-          pickBtn.addEventListener("click", () => {
-            targetComponent = def.key;
-            switchTab("palettes");
-            render();
-            showToast(`Click any palette to assign to ${def.label}`);
-          });
-          controls.appendChild(pickBtn);
-
-          if (cfg.customPalette) {
-            const clearBtn = document.createElement("button");
-            clearBtn.textContent = "Clear";
-            clearBtn.addEventListener("click", () => runAndRender("set_layout", {
-              component: def.key,
-              clearComponentPalette: true,
-            }, `Cleared ${def.label} override`));
-            controls.appendChild(clearBtn);
-          }
-
-          row.appendChild(info);
-          row.appendChild(controls);
-          list.appendChild(row);
-        }
-      }
-
       function renderShortcuts() {
         const table = document.getElementById("shortcutTable");
         table.innerHTML = "";
@@ -1194,9 +1060,14 @@
         }
       }
 
+      async function generateThemeJson() {
+        const meta = getEffectiveExportMeta();
+        return await callTool("export_theme_json", { name: meta.name });
+      }
+
       async function refreshThemeJsonExport() {
         try {
-          const json = await callTool("export_theme_json", {});
+          const json = await generateThemeJson();
           document.getElementById("themeJsonExportBox").textContent = json;
         } catch (err) {
           document.getElementById("themeJsonExportBox").textContent = `Error: ${err.message || err}`;
@@ -1212,12 +1083,37 @@
         }
       }
 
+      async function copyThemeJsonNow() {
+        try {
+          const json = await generateThemeJson();
+          document.getElementById("themeJsonExportBox").textContent = json;
+          await navigator.clipboard.writeText(json);
+          showToast(`Copied Theme JSON — save to ${getEffectiveExportMeta().installPath}`);
+        } catch {
+          switchTab("export");
+          showToast("Select and copy the Theme JSON in Export tab");
+        }
+      }
+
+      async function copyInstallCommandNow() {
+        try {
+          const meta = getEffectiveExportMeta();
+          const json = await generateThemeJson();
+          const cmd = `mkdir -p ~/.config/openagentd/themes && cat <<'EOF' > ~/.config/openagentd/themes/${meta.slug}.json\n${json}\nEOF`;
+          await navigator.clipboard.writeText(cmd);
+          showToast(`Copied save command for ${meta.slug}.json`);
+        } catch {
+          switchTab("export");
+          showToast("Open the Export tab to copy the Theme JSON manually");
+        }
+      }
+
       function switchTab(tab) {
         activeTab = tab;
         document.querySelectorAll(".tab-btn").forEach((b) => {
           b.classList.toggle("active", b.dataset.tab === tab);
         });
-        ["palettes", "themes", "components", "export"].forEach((id) => {
+        ["palettes", "themes", "export"].forEach((id) => {
           document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== tab);
         });
         if (tab === "export") {
@@ -1239,25 +1135,11 @@
       });
       document.getElementById("paletteSearch").addEventListener("input", renderPalettes);
 
-      document.getElementById("btnRoll").addEventListener("click", () =>
-        runAndRender("roll_palette", { mode: "auto", component: targetComponent })
-      );
-      document.getElementById("btnRollProcedural").addEventListener("click", () =>
-        runAndRender("roll_palette", { mode: "procedural", component: targetComponent })
-      );
+      document.getElementById("btnRoll").addEventListener("click", () => runAndRender("roll_palette", { mode: "auto" }));
+      document.getElementById("btnRollProcedural").addEventListener("click", () => runAndRender("roll_palette", { mode: "procedural" }));
       document.getElementById("btnUndo").addEventListener("click", () => runAndRender("undo_palette", {}));
-      document.getElementById("btnRotate").addEventListener("click", () =>
-        runAndRender("rotate_corners", { component: targetComponent })
-      );
-      document.getElementById("btnBreathe").addEventListener("click", () =>
-        runAndRender("set_breathe", { toggle: true })
-      );
-      document.getElementById("btnOverlay").addEventListener("click", () =>
-        runAndRender("set_overlay_enabled", {})
-      );
-      document.getElementById("btnSeamless").addEventListener("click", () =>
-        runAndRender("set_layout", { seamless: !snapshot.state.seamless })
-      );
+      document.getElementById("btnRotate").addEventListener("click", () => runAndRender("rotate_corners", {}));
+      document.getElementById("btnOverlay").addEventListener("click", () => runAndRender("set_overlay_enabled", {}));
       document.getElementById("btnSyntax").addEventListener("click", () =>
         runAndRender("set_layout", {
           syntaxMode: snapshot.state.syntaxMode === "semantic" ? "palette" : "semantic",
@@ -1265,9 +1147,6 @@
       );
       document.getElementById("btnFavOnly").addEventListener("click", () =>
         runAndRender("manage_palettes", { action: "toggle_fav_only" })
-      );
-      document.getElementById("btnStartup").addEventListener("click", () =>
-        runAndRender("manage_palettes", { action: "toggle_auto_startup" })
       );
       document.getElementById("btnResetClassic").addEventListener("click", () =>
         runAndRender("manage_palettes", { action: "reset_classic" }, "Reset to Gradient Classic")
@@ -1278,15 +1157,10 @@
       document.getElementById("btnRandomTheme").addEventListener("click", () =>
         runAndRender("set_theme", { theme: "random" })
       );
-      document.getElementById("btnResetComponents").addEventListener("click", () =>
-        runAndRender("set_layout", { resetAllComponents: true }, "Reset all components")
-      );
 
-      document.getElementById("btnTargetComp").addEventListener("click", () => {
-        const order = ["all", ...snapshot.components.map((c) => c.key)];
-        const idx = (order.indexOf(targetComponent) + 1) % order.length;
-        targetComponent = order[idx];
-        render();
+      document.getElementById("btnPreviewPolarity").addEventListener("click", () => {
+        previewPolarity = previewPolarity === "dark" ? "light" : "dark";
+        paintMiniPreview();
       });
 
       document.getElementById("intensitySlider").addEventListener("change", (e) => {
@@ -1294,39 +1168,32 @@
       });
       document.getElementById("intensitySlider").addEventListener("input", (e) => {
         document.getElementById("intensityVal").textContent = `${e.target.value}%`;
+        if (snapshot) {
+          snapshot.state.intensity = Number(e.target.value) / 100;
+          paintMiniPreview();
+        }
       });
 
-      document.getElementById("btnWave").addEventListener("click", () =>
-        runAndRender("set_breathe", { wave: !snapshot.state.breathe.wave })
-      );
-      document.getElementById("btnPulse").addEventListener("click", () =>
-        runAndRender("set_breathe", { pulse: !snapshot.state.breathe.pulse })
-      );
-      document.getElementById("btnShimmer").addEventListener("click", () =>
-        runAndRender("set_breathe", { shimmer: !snapshot.state.breathe.shimmer })
-      );
-      document.getElementById("btnMorph").addEventListener("click", () =>
-        runAndRender("set_breathe", { morph: !snapshot.state.breathe.morph })
-      );
-      document.getElementById("speedSlider").addEventListener("change", (e) => {
-        runAndRender("set_breathe", { speedPct: Number(e.target.value) });
-      });
-      document.getElementById("speedSlider").addEventListener("input", (e) => {
-        document.getElementById("speedVal").textContent = `${e.target.value}%`;
+      document.getElementById("customNameInput").addEventListener("input", () => {
+        if (!snapshot) return;
+        const meta = getEffectiveExportMeta();
+        document.getElementById("installPathText").textContent = meta.installPath;
+        document.getElementById("exportHintPath").textContent = meta.installPath;
+        paintMiniPreview();
       });
 
       for (let i = 0; i < 4; i++) {
         document.getElementById(`pick${i}`).addEventListener("change", () => {
           const stops = [0, 1, 2, 3].map((k) => hexToRgb(document.getElementById(`pick${k}`).value));
           const name = document.getElementById("customNameInput").value.trim() || "Custom Mix";
-          runAndRender("set_palette", { name, stops, component: targetComponent });
+          runAndRender("set_palette", { name, stops });
         });
       }
 
       document.getElementById("btnApplyHexes").addEventListener("click", () => {
         const raw = document.getElementById("hexPasteInput").value.trim();
         const name = document.getElementById("customNameInput").value.trim() || "Custom Mix";
-        runAndRender("set_palette", { name, colors: raw, component: targetComponent }, `Applied ${name}`);
+        runAndRender("set_palette", { name, colors: raw }, `Applied ${name}`);
       });
 
       document.getElementById("btnSaveCustom").addEventListener("click", () => {
@@ -1335,17 +1202,12 @@
         runAndRender("manage_palettes", { action: "save_custom", name, stops }, "Saved custom palette");
       });
 
+      document.getElementById("btnQuickCopyJson").addEventListener("click", copyThemeJsonNow);
+      document.getElementById("btnCopyThemeJson").addEventListener("click", copyThemeJsonNow);
+      document.getElementById("btnCopyInstallCmd").addEventListener("click", copyInstallCommandNow);
+      document.getElementById("btnCopyInstallCmd2").addEventListener("click", copyInstallCommandNow);
+      document.getElementById("btnOpenExportTab").addEventListener("click", () => switchTab("export"));
       document.getElementById("btnRefreshThemeJson").addEventListener("click", refreshThemeJsonExport);
-      document.getElementById("btnCopyThemeJson").addEventListener("click", async () => {
-        const text = document.getElementById("themeJsonExportBox").textContent || "";
-        try {
-          await navigator.clipboard.writeText(text);
-          showToast("Copied OpenAgentd theme JSON to clipboard");
-        } catch {
-          showToast("Select and copy the theme JSON block manually");
-        }
-      });
-
       document.getElementById("btnRefreshCss").addEventListener("click", refreshCssExport);
       document.getElementById("btnCopyCss").addEventListener("click", async () => {
         const text = document.getElementById("cssExportBox").textContent || "";
@@ -1362,7 +1224,7 @@
         try {
           const init = await rpc("ui/initialize", {
             protocolVersion: "2026-01-26",
-            appInfo: { name: "gradient-themes", version: "1.1.0" },
+            appInfo: { name: "gradient-themes", version: "1.2.0" },
             appCapabilities: {},
           });
           if (init && init.hostContext && init.hostContext.theme) {
