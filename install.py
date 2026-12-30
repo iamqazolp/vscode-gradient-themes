@@ -4,9 +4,7 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -14,6 +12,8 @@ from pathlib import Path
 EXT_ID = "iamqazolp.vscode-gradient-themes"
 COPY_ITEMS = (
     "extension.js",
+    "uninstall.js",
+    "lib",
     "package.json",
     "themes",
     "css",
@@ -35,61 +35,14 @@ WORKBENCH_CANDIDATES = (
 )
 
 
-def strip_gradient_blocks(html: str) -> str:
-    cleaned = re.sub(
-        r"<!-- !! VSCODE-GRADIENT-THEMES-START[\s\S]*?<!-- !! VSCODE-GRADIENT-THEMES-END !! -->\n*",
-        "",
-        html,
-    )
-    if (
-        "<!-- !! VSCODE-CUSTOM-CSS-START !! -->" in cleaned
-        and "PRISM 4-COLOR RAINBOW BLEND ENGINE" in cleaned
-    ):
-        cleaned = re.sub(r"<!-- !! VSCODE-CUSTOM-CSS-SESSION-ID [\w-]+ !! -->\n*", "", cleaned)
-        cleaned = re.sub(
-            r"<!-- !! VSCODE-CUSTOM-CSS-START !! -->[\s\S]*?<!-- !! VSCODE-CUSTOM-CSS-END !! -->\n*",
-            "",
-            cleaned,
+def patch_local_workbench_html(extension_path: Path) -> None:
+    """Inject the overlay with the same code the extension uses, so it finds nothing to redo."""
+    html_paths = [str(p) for p in WORKBENCH_CANDIDATES if p.exists()]
+    if html_paths:
+        subprocess.run(
+            ["node", str(extension_path / "lib" / "overlay.js"), "patch", str(extension_path), *html_paths],
+            check=True,
         )
-    return cleaned
-
-
-def patch_local_workbench_html(repo_root: Path) -> list[Path]:
-    css_text = (repo_root / "css" / "rainbow-gradient-light.css").read_text(encoding="utf-8")
-    js_text = (repo_root / "js" / "gradient-randomizer.js").read_text(encoding="utf-8")
-    digest = hashlib.sha1((css_text + "\n" + js_text).encode("utf-8")).hexdigest()[:16]
-    block = (
-        f"<!-- !! VSCODE-GRADIENT-THEMES-START {digest} !! -->\n"
-        f"<style>{css_text}</style>\n"
-        f"<script>{js_text}</script>\n"
-        f"<!-- !! VSCODE-GRADIENT-THEMES-END !! -->"
-    )
-
-    patched: list[Path] = []
-    for html_path in WORKBENCH_CANDIDATES:
-        if not html_path.exists():
-            continue
-        try:
-            html = html_path.read_text(encoding="utf-8")
-            backup_path = html_path.parent / "workbench.gradient-themes.bak"
-            if not backup_path.exists():
-                backup_path.write_text(strip_gradient_blocks(html), encoding="utf-8")
-            html = strip_gradient_blocks(html)
-            html = re.sub(
-                r'<meta\s+http-equiv="Content-Security-Policy"[\s\S]*?/>',
-                "",
-                html,
-                flags=re.IGNORECASE,
-            )
-            if re.search(r"</html>", html, flags=re.IGNORECASE):
-                html = re.sub(r"(</html>)", lambda m: f"{block}\n{m.group(1)}", html, count=1, flags=re.IGNORECASE)
-            else:
-                html = re.sub(r"(</head>)", lambda m: f"{block}\n{m.group(1)}", html, count=1, flags=re.IGNORECASE)
-            html_path.write_text(html, encoding="utf-8")
-            patched.append(html_path)
-        except Exception as exc:
-            print(f"[WARN] Could not patch {html_path}: {exc}")
-    return patched
 
 
 def set_package_version(repo_root: Path, new_version: str) -> str:
@@ -211,8 +164,7 @@ if __name__ == "__main__":
     paths = install_extension(root)
     for p in paths:
         print(f"[OK] Installed to: {p}")
-    for wb in patch_local_workbench_html(root):
-        print(f"[OK] Patched workbench HTML: {wb}")
+    patch_local_workbench_html(paths[0])
 
     if args.package:
         package_vsix(root)

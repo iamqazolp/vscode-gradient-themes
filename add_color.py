@@ -85,9 +85,55 @@ def contrast_ratio(hex1: str, hex2: str) -> float:
     return (lighter + 0.05) / (darker + 0.05)
 
 
+def ensure_contrast(hex_color: str, background: str, target: float, lighten: bool) -> str:
+    """Shift a color lighter or darker, in small steps, until it reads clearly on the background."""
+    h, s, l = rgb_to_hsl(*hex_to_rgb(hex_color))
+    while contrast_ratio(hex_color, background) < target and 0.0 < l < 100.0:
+        l = min(100.0, l + 0.5) if lighten else max(0.0, l - 0.5)
+        hex_color = hsl_to_hex(h, s, l)
+    return hex_color
+
+
 # ============================================================================
 # Standardized Glacial Palette Formula (Light 7%–22% Frost & Dark Polar Night)
 # ============================================================================
+
+# Seeds below this saturation tint the theme less, so a gray seed gives a gray theme
+FULL_TINT_SATURATION = 30.0
+# Seeds below this one have no usable hue; code gets muted stand-in hues so tokens stay distinct
+NEUTRAL_SATURATION = 12.0
+NEUTRAL_TOKEN_HUES = {8: 345, 15: 30, -6: 90, -8: 90, -10: 40, -20: 150, -14: 190, 0: 215, 4: 215, 20: 285}
+
+CODE_KEYS = [
+    "docstring", "red_star", "orange_blend", "yellow_star", "green_star",
+    "teal_blend", "blue_star", "prop_blue", "purple_blend",
+]
+
+
+def seed_colors(h: float, s: float):
+    """Return (surface, token) color functions that respect how colorful the seed is."""
+    strength = min(1.0, s / FULL_TINT_SATURATION)
+
+    def surface(sat: float, light: float) -> str:
+        return hsl_to_hex(h, sat * strength, light)
+
+    def token(offset: int, sat: float, light: float) -> str:
+        if s < NEUTRAL_SATURATION:
+            return hsl_to_hex(NEUTRAL_TOKEN_HUES[offset], sat * 0.45, light)
+        return hsl_to_hex(h + offset, sat, light)
+
+    return surface, token
+
+
+def with_legible_code(palette: dict, lighten: bool) -> dict:
+    """Bright hues such as lime need extra help to reach 4.5:1 at the standard lightness."""
+    canvas = palette["gradient_stops"][-1]
+    for key in CODE_KEYS:
+        palette[key] = ensure_contrast(palette[key], canvas, 4.6, lighten)
+    for key in ("comment", "fg_dim"):
+        palette[key] = ensure_contrast(palette[key], canvas, 5.5, lighten)
+    return palette
+
 
 def generate_light_palette(h: float, s: float) -> dict:
     """
@@ -96,19 +142,20 @@ def generate_light_palette(h: float, s: float) -> dict:
     - Polar Slate Foreground: L=12.5% (WCAG AAA >= 13:1 against editor canvas)
     - Monochromatic/Analogous Syntax Tokens: Hue within [H-20°, H+20°], L in [28%, 36%]
     """
+    surface, token = seed_colors(h, s)
     s_frost = max(68.0, min(92.0, s))
     accent_l = 42.0 if (45.0 <= h <= 165.0) else 48.0  # Slightly deeper accent for yellow/green hues
-    accent = hsl_to_hex(h, max(75.0, s), accent_l)
-    soft_hi = hsl_to_hex(h, max(78.0, s), 56.0)
+    accent = surface(max(75.0, s), accent_l)
+    soft_hi = surface(max(78.0, s), 56.0)
 
-    return {
+    palette = {
         "gradient_stops": [
-            hsl_to_hex(h, s_frost, 92.0),        # 0.00: 22% Perimeter Glacier Frost
-            hsl_to_hex(h, s_frost + 3, 95.2),    # 0.33: 15% Pack-Ice Mist
-            hsl_to_hex(h, s_frost + 5, 97.6),    # 0.66: 10% Frosted Snowdrift
-            hsl_to_hex(h, s_frost + 8, 99.2),    # 1.00: 7% Antarctic Snow White
+            surface(s_frost, 92.0),             # 0.00: 22% Perimeter Glacier Frost
+            surface(s_frost + 3, 95.2),         # 0.33: 15% Pack-Ice Mist
+            surface(s_frost + 5, 97.6),         # 0.66: 10% Frosted Snowdrift
+            surface(s_frost + 8, 99.2),         # 1.00: 7% Antarctic Snow White
         ],
-        "line_num": hsl_to_hex(h, 26.0, 58.0),
+        "line_num": surface(26.0, 58.0),
         "selection": f"{accent}22",
         "selection_inactive": f"{accent}12",
         "selection_highlight": f"{soft_hi}1E",
@@ -118,24 +165,25 @@ def generate_light_palette(h: float, s: float) -> dict:
         "find_match_highlight": f"{accent}20",
         "scrollbar": f"{soft_hi}38",
         "scrollbar_hover": f"{accent}58",
-        "fg": hsl_to_hex(h, 48.0, 12.5),         # Crisp Polar Slate
-        "fg_muted": hsl_to_hex(h, 32.0, 33.0),   # Soft Glacial Slate
-        "fg_dim": hsl_to_hex(h, 24.0, 51.0),     # Whisper Frost Slate
-        "comment": hsl_to_hex(h, 24.0, 51.0),
-        "docstring": hsl_to_hex(h - 6, 48.0, 34.0),
+        "fg": surface(48.0, 12.5),              # Crisp Polar Slate
+        "fg_muted": surface(32.0, 33.0),        # Soft Glacial Slate
+        "fg_dim": surface(24.0, 51.0),          # Whisper Frost Slate
+        "comment": surface(24.0, 51.0),
+        "docstring": token(-6, 48.0, 34.0),
         "badge_fg": "#FFFFFF",
-        "ansi_black": hsl_to_hex(h, 48.0, 12.5),
-        "ansi_white": hsl_to_hex(h, 65.0, 95.5),
-        "red_star": hsl_to_hex(h + 8, 66.0, 31.0),      # Keywords
-        "orange_blend": hsl_to_hex(h + 15, 42.0, 35.0), # Parameters
-        "yellow_star": hsl_to_hex(h - 10, 58.0, 30.0),  # Types & Classes
-        "green_star": hsl_to_hex(h - 20, 60.0, 29.5),   # Strings
-        "teal_blend": hsl_to_hex(h - 14, 55.0, 36.0),   # Operators
-        "blue_star": hsl_to_hex(h, 70.0, 33.0),         # Functions
+        "ansi_black": surface(48.0, 12.5),
+        "ansi_white": surface(65.0, 95.5),
+        "red_star": token(8, 66.0, 31.0),       # Keywords
+        "orange_blend": token(15, 42.0, 35.0),  # Parameters
+        "yellow_star": token(-10, 58.0, 30.0),  # Types & Classes
+        "green_star": token(-20, 60.0, 29.5),   # Strings
+        "teal_blend": token(-14, 55.0, 36.0),   # Operators
+        "blue_star": token(0, 70.0, 33.0),      # Functions
         "blue_accent": accent,
-        "prop_blue": hsl_to_hex(h + 4, 42.0, 30.0),     # Properties
-        "purple_blend": hsl_to_hex(h + 20, 54.0, 33.0), # Numbers & Constants
+        "prop_blue": token(4, 42.0, 30.0),      # Properties
+        "purple_blend": token(20, 54.0, 33.0),  # Numbers & Constants
     }
+    return with_legible_code(palette, lighten=False)
 
 
 def generate_dark_palette(h: float, s: float) -> dict:
@@ -145,18 +193,19 @@ def generate_dark_palette(h: float, s: float) -> dict:
     - Snow-Ice Foreground: L=92.5% (WCAG AAA >= 11:1 against dark slate)
     - Pastel Frost Syntax Tokens: Hue within [H-20°, H+20°], L in [72%, 83%]
     """
+    surface, token = seed_colors(h, s)
     s_dark = max(28.0, min(42.0, s * 0.48))
-    accent = hsl_to_hex(h, max(72.0, s), 55.0)
-    soft_hi = hsl_to_hex(h, max(78.0, s), 66.0)
+    accent = surface(max(72.0, s), 55.0)
+    soft_hi = surface(max(78.0, s), 66.0)
 
-    return {
+    palette = {
         "gradient_stops": [
-            hsl_to_hex(h, s_dark, 5.5),          # 0.00: Deep Polar Night
-            hsl_to_hex(h, s_dark, 8.5),          # 0.33: Subzero Slate
-            hsl_to_hex(h, s_dark, 11.5),         # 0.66: Cold Glacial Slate
-            hsl_to_hex(h, s_dark, 14.5),         # 1.00: Arctic Midnight Canvas
+            surface(s_dark, 5.5),               # 0.00: Deep Polar Night
+            surface(s_dark, 8.5),               # 0.33: Subzero Slate
+            surface(s_dark, 11.5),              # 0.66: Cold Glacial Slate
+            surface(s_dark, 14.5),              # 1.00: Arctic Midnight Canvas
         ],
-        "line_num": hsl_to_hex(h, 25.0, 44.0),
+        "line_num": surface(25.0, 44.0),
         "selection": f"{accent}30",
         "selection_inactive": f"{accent}1A",
         "selection_highlight": f"{soft_hi}22",
@@ -166,24 +215,25 @@ def generate_dark_palette(h: float, s: float) -> dict:
         "find_match_highlight": f"{accent}24",
         "scrollbar": f"{soft_hi}28",
         "scrollbar_hover": f"{soft_hi}48",
-        "fg": hsl_to_hex(h, 46.0, 92.5),         # Crisp Snow-Ice White
-        "fg_muted": hsl_to_hex(h, 36.0, 72.0),   # Muted Frost Slate
-        "fg_dim": hsl_to_hex(h, 24.0, 48.0),     # Quiet Polar Grey
-        "comment": hsl_to_hex(h, 24.0, 48.0),
-        "docstring": hsl_to_hex(h - 8, 46.0, 68.0),
+        "fg": surface(46.0, 92.5),              # Crisp Snow-Ice White
+        "fg_muted": surface(36.0, 72.0),        # Muted Frost Slate
+        "fg_dim": surface(24.0, 48.0),          # Quiet Polar Grey
+        "comment": surface(24.0, 48.0),
+        "docstring": token(-8, 46.0, 68.0),
         "badge_fg": "#FFFFFF",
-        "ansi_black": hsl_to_hex(h, s_dark, 5.5),
-        "ansi_white": hsl_to_hex(h, 46.0, 92.5),
-        "red_star": hsl_to_hex(h + 8, 80.0, 74.0),      # Keywords
-        "orange_blend": hsl_to_hex(h + 15, 54.0, 74.0), # Parameters
-        "yellow_star": hsl_to_hex(h - 10, 82.0, 82.0),  # Types & Classes
-        "green_star": hsl_to_hex(h - 20, 62.0, 71.0),   # Strings
-        "teal_blend": hsl_to_hex(h - 14, 65.0, 74.0),   # Operators
-        "blue_star": hsl_to_hex(h, 84.0, 79.0),         # Functions
+        "ansi_black": surface(s_dark, 5.5),
+        "ansi_white": surface(46.0, 92.5),
+        "red_star": token(8, 80.0, 74.0),       # Keywords
+        "orange_blend": token(15, 54.0, 74.0),  # Parameters
+        "yellow_star": token(-10, 82.0, 82.0),  # Types & Classes
+        "green_star": token(-20, 62.0, 71.0),   # Strings
+        "teal_blend": token(-14, 65.0, 74.0),   # Operators
+        "blue_star": token(0, 84.0, 79.0),      # Functions
         "blue_accent": accent,
-        "prop_blue": hsl_to_hex(h + 4, 56.0, 81.0),     # Properties
-        "purple_blend": hsl_to_hex(h + 20, 68.0, 75.0), # Numbers & Constants
+        "prop_blue": token(4, 56.0, 81.0),      # Properties
+        "purple_blend": token(20, 68.0, 75.0),  # Numbers & Constants
     }
+    return with_legible_code(palette, lighten=True)
 
 
 def validate_palette(palette: dict, mode: str) -> list[str]:
@@ -398,11 +448,12 @@ def cmd_list(_args):
     import build_themes
     manifest = build_themes.get_all_themes_manifest()
     print(f"=== Color Themes ({len(manifest)} total) ===")
-    for item in manifest:
-        stops = item["palette"]["gradient_stops"]
-        fg = item["palette"]["fg"]
-        cr = contrast_ratio(fg, stops[-1])
-        print(f"  • [{item['type']:5s}] {item['label']:52s} ({stops[0]} -> {stops[-1]}, FG {cr:.1f}:1)")
+    for item, theme in zip(manifest, build_themes.render_themes(manifest)):
+        colors = theme["colors"]
+        edge = colors["titleBar.activeBackground"][:7]
+        canvas = colors["editor.background"][:7]
+        cr = contrast_ratio(colors["editor.foreground"], canvas)
+        print(f"  • [{item['type']:5s}] {item['label']:52s} ({edge} -> {canvas}, FG {cr:.1f}:1)")
 
     js_text = RANDOMIZER_JS.read_text(encoding="utf-8")
     curated_section = js_text.split("function hslToRgb")[0]

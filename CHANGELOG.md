@@ -4,6 +4,39 @@
 
 All notable changes to **VSCode Gradient Themes** will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **17 new themes (29 in total)**: Graphite, Terracotta, Moss, Fog, Ume and Meadow, each in light and dark; Midnight (true black); and Colorblind and High Contrast pairs. The first six are also Studio palettes, under a new **Muted** tab.
+- **Separate palettes for light and dark themes**: Studio remembers one for each and switches when your theme does.
+- **Follow System Light / Dark Mode**: pick a pair of themes and VS Code switches between them with your system.
+- **Save as Theme**: turns any palette into an installable light and dark theme that works without the overlay.
+- **Pin to Project**: saves a palette in the project's settings (`gradientThemes.projectPalette`).
+- **Copy Code**: a short code for sharing a palette. Paste it into Studio to use it.
+- **Settings Sync** for favorites and custom palettes. Turn it off with `gradientThemes.syncPalettes`.
+- **Changeable shortcuts**: every Studio action is now a command. The default keys are the same.
+
+### Fixed
+- Uninstalling the extension now removes the overlay from VS Code. Before, it stayed behind.
+- Disabling the overlay, or uninstalling, restores the editor settings that enabling it changed.
+- Comments, button labels and other faint text are easier to read in the original 12 themes, and keyboard focus is visible.
+- The minimap no longer shows as a lighter or darker strip over the color wash.
+- Breathe stays still when your system or VS Code asks for reduced motion.
+- `add_color.py`: gray seeds stay gray instead of turning blue-violet, generated code colors always reach 4.5:1 contrast, and `list` works with the new themes.
+- The preview page shows the current themes in their real colors. `build_themes.py` now writes it.
+
+## [67676767.67676767.67676768] - 2026-11-17
+
+### Changed & Fixed
+- **Unified `Gradient` Theme & Studio Naming (`package.json`, `build_themes.py`, `extension.js`, `js/gradient-randomizer.js`, `README.md`)**:
+  - Renamed the 12 built-in themes to match the extension (`Gradient — Light`, `Gradient — Dark`, `Gradient — Glacier Light`, `Gradient — Glacier Dark`, `Gradient — Matcha Light`, `Gradient — Pine Dark`, `Gradient — Rose Light`, `Gradient — Berry Dark`, `Gradient — Cream Light`, `Gradient — Espresso Dark`, `Gradient — Iris Light`, `Gradient — Plum Dark`).
+  - Updated Studio branding (`Gradient Classic`, `Gradient #...°`, `Gradient` category tab with automatic migration for previously saved `"Prism Classic"` favorites/state), trimmed Studios/notifications copy, and refreshed `README.md`.
+- **Wider Intensity Headroom & Distinct Syntax Modes (`js/gradient-randomizer.js`)**:
+  - Expanded `#pp-intensity-slider` range from `40%–180%` (`0.4–1.8`) to **`20%–300%` (`0.2–3.0`)** with higher `rgba()` alpha ceiling (`0.78`) and Pulse headroom (`0.15–3.4`).
+  - Reduced `Theme Blend` mix ratio (`mixRatio` `8%–17%`, `mixRatioB` `18%–34%`) and branched `.rendered-markdown pre code` `.hljs-*` rules so `✦ Syntax: Theme Blend` preserves ~83%–92% of the base theme's token colors while `🌈 Syntax: Palette Colors` paints directly from the active palette.
+- **Stable Text Selection & Cursor Colors (`css/rainbow-gradient-light.css`, `css/rainbow-gradient-dark.css`, `js/gradient-randomizer.js`)**:
+  - Moved live selection, editor cursor, terminal cursor, and syntax highlight box variables into `#prism-live-chrome-style` and added `@keyframes prism-xterm-blink-*` + DOM selection rect coalescing with capped `kSel` selection alpha so colors stop jumping during cursor blinks, scrolls, or palette switches.
+
 ## [67676767.67676767.67676767] - 2026-11-09
 
 ### Added, Changed & Fixed

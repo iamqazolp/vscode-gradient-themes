@@ -15,3 +15,7 @@ media/screenshots/**
 media/icon-animated.gif
 node_modules/**
 openagentd/**
+test/**
+palettes/**
+lib/cvd.js
+.overlay-state.json

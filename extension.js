@@ -7,6 +7,13 @@ const os = require("os");
 const crypto = require("crypto");
 const https = require("https");
 
+const overlay = require("./lib/overlay");
+const { OVERLAY_SETTINGS, planEnable, planRestore } = require("./lib/settings");
+const { loadCuratedPalettes, encodeShareCode, parsePalette } = require("./lib/palettes");
+const { StudioLink } = require("./lib/studio-link");
+const { PUBLISHER: SAVED_THEME_PUBLISHER, buildThemeExtension } = require("./lib/vsix");
+const { STATE_FILE } = require("./uninstall");
+
 const pkgJson = require("./package.json");
 const EXTENSION_ID = `${pkgJson.publisher}.${pkgJson.name}`;
 const EXTENSION_VERSION = pkgJson.version;
@@ -16,20 +23,8 @@ const MARKETPLACE_URL =
   "https://marketplace.visualstudio.com/items?itemName=iamqazolp.vscode-gradient-themes";
 const AUTHOR_USERNAMES = new Set(["iamqazolp"]);
 
-const THEMES = [
-  "Pure Blue Gradient (Sky to Sapphire Light)",
-  "Pure Blue Gradient (Abyssal Cobalt Dark)",
-  "Pure Green Gradient (Mint to Emerald Light)",
-  "Pure Green Gradient (Forest Emerald Dark)",
-  "Pure Pink Gradient (Sakura to Rose Light)",
-  "Pure Pink Gradient (Velvet Berry Dark)",
-  "Pure Yellow Gradient (Sunlit Honey Light)",
-  "Pure Yellow Gradient (Golden Amber Dark)",
-  "Pure Purple Gradient (Lavender to Amethyst Light)",
-  "Pure Purple Gradient (Cosmic Amethyst Dark)",
-  "Prism Rainbow Gradient (Pastel 4-Color Light)",
-  "Prism Rainbow Gradient (Aurora 4-Color Dark)",
-];
+const PREVIOUS_SETTINGS_KEY = "overlay.previousSettings";
+const LIBRARY_KEY = "studio.library";
 
 let telemetryLogger = null;
 let telemetryOutputChannel = null;
@@ -155,22 +150,14 @@ function trackEvent(eventName, properties = {}) {
   } catch (_) {}
 }
 
-function toFileUrl(fsPath) {
-  let normalized = fsPath.replace(/\\/g, "/");
-  if (!normalized.startsWith("/")) {
-    normalized = "/" + normalized;
-  }
-  return "file://" + normalized;
-}
-
 function getAssetUrls(context) {
   const cssPath = path.join(context.extensionPath, "css", "rainbow-gradient-light.css");
   const jsPath = path.join(context.extensionPath, "js", "gradient-randomizer.js");
   return {
     cssPath,
     jsPath,
-    cssUrl: toFileUrl(cssPath),
-    jsUrl: toFileUrl(jsPath),
+    cssUrl: overlay.toFileUrl(cssPath),
+    jsUrl: overlay.toFileUrl(jsPath),
   };
 }
 
@@ -201,87 +188,12 @@ function locateAllWorkbenchHtmls() {
     roots.push(globalThis._VSCODE_FILE_ROOT);
   }
 
-  const subDirs = [
-    path.join("vs", "code", "electron-sandbox", "workbench"),
-    path.join("vs", "code", "electron-browser", "workbench"),
-    path.join("vs", "code", "electron-sandbox"),
-    path.join("vs", "code", "electron-browser"),
-  ];
-  const fileNames = [
-    "workbench.html",
-    "workbench.esm.html",
-    "workbench-dev.html",
-    "workbench-apc-extension.html",
-  ];
-
-  const found = [];
-  const seen = new Set();
-  for (const r of roots) {
-    for (const sub of subDirs) {
-      const dir = path.join(r, sub);
-      for (const fn of fileNames) {
-        const candidate = path.join(dir, fn);
-        if (!seen.has(candidate) && fs.existsSync(candidate)) {
-          seen.add(candidate);
-          found.push({ workbenchDir: dir, htmlPath: candidate });
-        }
-      }
-    }
-  }
-  return found;
+  return overlay.locateWorkbenchHtmls(roots);
 }
 
 function locateWorkbenchHtml() {
   const all = locateAllWorkbenchHtmls();
-  return all.length > 0 ? all[0] : null;
-}
-
-function buildInjectionPayload(context) {
-  const { cssPath, jsPath } = getAssetUrls(context);
-  const fontPath = path.join(context.extensionPath, "media", "Comfortaa.ttf");
-  const fontFileUrl = toFileUrl(fontPath);
-  let cssContent = fs.readFileSync(cssPath, "utf8");
-  cssContent = cssContent.replace(
-    /url\("file:\/\/\/[^"]*Comfortaa\.ttf"\)/g,
-    `url("${fontFileUrl}")`
-  );
-  const jsContent = fs.readFileSync(jsPath, "utf8");
-  const hash = crypto
-    .createHash("sha1")
-    .update(cssContent + "\n" + jsContent)
-    .digest("hex")
-    .slice(0, 16);
-
-  const block = [
-    `<!-- !! VSCODE-GRADIENT-THEMES-START ${hash} !! -->`,
-    `<style>${cssContent}</style>`,
-    `<script>${jsContent}</script>`,
-    `<!-- !! VSCODE-GRADIENT-THEMES-END !! -->`,
-  ].join("\n");
-
-  return { hash, block };
-}
-
-function stripGradientBlocks(html) {
-  let cleaned = html.replace(
-    /<!-- !! VSCODE-GRADIENT-THEMES-START[\s\S]*?<!-- !! VSCODE-GRADIENT-THEMES-END !! -->\n*/g,
-    ""
-  );
-  // Also strip legacy duplicate block if injected earlier via vscode-custom-css
-  if (
-    cleaned.includes("<!-- !! VSCODE-CUSTOM-CSS-START !! -->") &&
-    cleaned.includes("PRISM 4-COLOR RAINBOW BLEND ENGINE")
-  ) {
-    cleaned = cleaned.replace(
-      /<!-- !! VSCODE-CUSTOM-CSS-SESSION-ID [\w-]+ !! -->\n*/g,
-      ""
-    );
-    cleaned = cleaned.replace(
-      /<!-- !! VSCODE-CUSTOM-CSS-START !! -->[\s\S]*?<!-- !! VSCODE-CUSTOM-CSS-END !! -->\n*/g,
-      ""
-    );
-  }
-  return cleaned;
+  return all[0] || null;
 }
 
 async function safeConfigUpdate(config, key, value) {
@@ -290,18 +202,32 @@ async function safeConfigUpdate(config, key, value) {
   } catch (_) {}
 }
 
+function readGlobalSettings(config) {
+  const current = {};
+  for (const key of Object.keys(OVERLAY_SETTINGS)) {
+    const info = config.inspect(key);
+    current[key] = info ? info.globalValue : undefined;
+  }
+  return current;
+}
+
 async function applyWorkbenchSettings(context, enable = true) {
   const { cssUrl, jsUrl } = getAssetUrls(context);
   const config = vscode.workspace.getConfiguration();
   const hasCustomCssExt = Boolean(
     vscode.extensions && vscode.extensions.getExtension("be5invis.vscode-custom-css")
   );
+  const recorded = context.globalState.get(PREVIOUS_SETTINGS_KEY);
 
   if (enable) {
-    await safeConfigUpdate(config, "terminal.integrated.gpuAcceleration", "off");
-    await safeConfigUpdate(config, "terminal.integrated.enableImages", true);
-    await safeConfigUpdate(config, "editor.guides.bracketPairs", false);
-    await safeConfigUpdate(config, "editor.bracketPairColorization.enabled", false);
+    // Older versions forced these settings without recording them, but did leave this one behind
+    const overlayInfo = config.inspect("gradientThemes.autoEnableOverlay");
+    const ours = !recorded && Boolean(overlayInfo && overlayInfo.globalValue === true);
+    const plan = planEnable(readGlobalSettings(config), recorded || {}, ours);
+    await context.globalState.update(PREVIOUS_SETTINGS_KEY, plan.previous);
+    for (const [key, value] of Object.entries(plan.writes)) {
+      await safeConfigUpdate(config, key, value);
+    }
     await safeConfigUpdate(config, "gradientThemes.autoEnableOverlay", true);
 
     // Keep vscode_custom_css.imports synced only if Custom CSS Loader is installed
@@ -311,6 +237,13 @@ async function applyWorkbenchSettings(context, enable = true) {
       await safeConfigUpdate(config, "vscode_custom_css.imports", [...filtered, cssUrl, jsUrl]);
     }
   } else {
+    // Without a record (overlay enabled by an older version), clear what that version forced
+    const previous =
+      recorded || Object.fromEntries(Object.keys(OVERLAY_SETTINGS).map((key) => [key, {}]));
+    for (const [key, value] of Object.entries(planRestore(readGlobalSettings(config), previous))) {
+      await safeConfigUpdate(config, key, value);
+    }
+    await context.globalState.update(PREVIOUS_SETTINGS_KEY, undefined);
     await safeConfigUpdate(config, "gradientThemes.autoEnableOverlay", false);
     if (hasCustomCssExt) {
       const existing = config.get("vscode_custom_css.imports") || [];
@@ -322,6 +255,27 @@ async function applyWorkbenchSettings(context, enable = true) {
   }
 }
 
+/** Leave notes for uninstall.js, which runs after this extension is gone. */
+function writeUninstallState(context, htmlPaths) {
+  const file = path.join(context.extensionPath, STATE_FILE);
+  try {
+    if (!htmlPaths) {
+      fs.rmSync(file, { force: true });
+      return;
+    }
+    // <user data>/User/globalStorage/<extension id> → <user data>/User/settings.json
+    const settingsPath = path.join(context.globalStorageUri.fsPath, "..", "..", "settings.json");
+    const previousSettings = context.globalState.get(PREVIOUS_SETTINGS_KEY);
+    fs.writeFileSync(file, JSON.stringify({ htmlPaths, settingsPath, previousSettings }), "utf8");
+  } catch (err) {
+    logLine(`[UninstallState] ${err.message}`);
+  }
+}
+
+function logLine(line) {
+  if (telemetryOutputChannel) telemetryOutputChannel.appendLine(line);
+}
+
 /**
  * Directly patches workbench.html without requiring any external extension.
  */
@@ -330,7 +284,7 @@ async function enableGradientOverlay(context, silent = false) {
 
   const targets = locateAllWorkbenchHtmls();
   if (targets.length === 0) {
-    await applyWorkbenchSettings(context, true);
+    await applyWorkbenchSettings(context, true); // still lets the Custom CSS extension load it
     if (!silent) {
       vscode.window.showWarningMessage(
         "VSCode Gradient Themes: Could not locate workbench.html to inject the gradient mesh."
@@ -340,32 +294,14 @@ async function enableGradientOverlay(context, silent = false) {
   }
 
   try {
-    const { block } = buildInjectionPayload(context);
-    for (const { htmlPath } of targets) {
-      const backupPath = `${htmlPath}.gradient-themes.bak`;
-      let html = await fs.promises.readFile(htmlPath, "utf8");
-
-      if (!fs.existsSync(backupPath)) {
-        const cleanForBackup = stripGradientBlocks(html);
-        await fs.promises.writeFile(backupPath, cleanForBackup, "utf8");
-      }
-
-      html = stripGradientBlocks(html);
-      html = html.replace(/<meta\s+http-equiv="Content-Security-Policy"[\s\S]*?\/>/i, "");
-
-      if (/<\/html>/i.test(html)) {
-        html = html.replace(/(<\/html>)/i, `${block}\n$1`);
-      } else {
-        html = html.replace(/(<\/head>)/i, `${block}\n$1`);
-      }
-
-      await fs.promises.writeFile(htmlPath, html, "utf8");
-    }
+    const { block } = overlay.buildInjectionBlock(context.extensionPath);
+    targets.forEach((htmlPath) => overlay.applyPatch(htmlPath, block));
     await applyWorkbenchSettings(context, true);
+    writeUninstallState(context, targets);
 
     if (!silent) {
       const action = await vscode.window.showInformationMessage(
-        "✨ VSCode Gradient Themes: 4-Color Gradient Mesh & Live 🎲 Randomizer enabled! Reload window to apply.",
+        "VSCode Gradient Themes is enabled! Reload window to apply.",
         "Reload Window"
       );
       if (action === "Reload Window") {
@@ -374,11 +310,7 @@ async function enableGradientOverlay(context, silent = false) {
     }
     return true;
   } catch (err) {
-    if (telemetryOutputChannel) {
-      telemetryOutputChannel.appendLine(
-        `[PatchError] Failed to patch workbench.html: ${err && err.message ? err.message : err}`
-      );
-    }
+    logLine(`[PatchError] Failed to patch workbench.html: ${err && err.message ? err.message : err}`);
     if (!silent) {
       vscode.window.showErrorMessage(
         `VSCode Gradient Themes: Permission required to update workbench.html (${err.message}).`
@@ -390,28 +322,26 @@ async function enableGradientOverlay(context, silent = false) {
 
 async function disableGradientOverlay(context) {
   trackEvent("command.disableGradientOverlay");
-  await applyWorkbenchSettings(context, false);
-
-  const targets = locateAllWorkbenchHtmls();
-  for (const { htmlPath, workbenchDir } of targets) {
+  const failed = [];
+  for (const htmlPath of locateAllWorkbenchHtmls()) {
     try {
-      const backupPath = `${htmlPath}.gradient-themes.bak`;
-      const legacyBackup = path.join(workbenchDir, "workbench.gradient-themes.bak");
-      if (fs.existsSync(backupPath)) {
-        const cleanHtml = await fs.promises.readFile(backupPath, "utf8");
-        await fs.promises.writeFile(htmlPath, cleanHtml, "utf8");
-      } else if (fs.existsSync(legacyBackup) && htmlPath.endsWith("workbench.html")) {
-        const cleanHtml = await fs.promises.readFile(legacyBackup, "utf8");
-        await fs.promises.writeFile(htmlPath, cleanHtml, "utf8");
-      } else {
-        const current = await fs.promises.readFile(htmlPath, "utf8");
-        await fs.promises.writeFile(htmlPath, stripGradientBlocks(current), "utf8");
-      }
-    } catch (_) {}
+      overlay.removePatch(htmlPath);
+    } catch (err) {
+      failed.push(err.message);
+      logLine(`[PatchError] Failed to restore ${htmlPath}: ${err.message}`);
+    }
   }
+  await applyWorkbenchSettings(context, false);
+  if (failed.length > 0) {
+    vscode.window.showErrorMessage(
+      `VSCode Gradient Themes: Could not restore workbench.html (${failed[0]}).`
+    );
+    return;
+  }
+  writeUninstallState(context, null);
 
   const action = await vscode.window.showInformationMessage(
-    "VSCode Gradient Themes: Full-workbench gradient overlay removed. Reload window to apply.",
+    "Gradient overlay removed and your editor settings restored. Reload window to apply.",
     "Reload Window"
   );
   if (action === "Reload Window") {
@@ -423,7 +353,7 @@ function showReloadStatusBarPrompt(context) {
   const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 10000);
   item.text = "$(sparkle) Reload for Gradient";
   item.tooltip =
-    "VSCode Gradient Themes re-injected the 4-Color Gradient Mesh & 🎲 Randomizer after a VSCode update or install. Click to Reload Window!";
+    "Gradient Themes refreshed after a VS Code update or install. Click to Reload Window.";
   item.command = "workbench.action.reloadWindow";
   item.show();
   context.subscriptions.push(item);
@@ -449,30 +379,14 @@ async function autoSyncWorkbenchOnStartup(context) {
       return;
     }
 
-    const { hash } = buildInjectionPayload(context);
-    let allUpToDate = true;
-    let recentlyPatched = false;
-    let hadPreviousPatch = false;
+    const { hash } = overlay.buildInjectionBlock(context.extensionPath);
+    const pages = targets.map((htmlPath) => fs.readFileSync(htmlPath, "utf8"));
+    const hadPreviousPatch = pages.some(overlay.isPatched);
 
-    for (const { htmlPath } of targets) {
-      const statBefore = await fs.promises.stat(htmlPath);
-      const currentHtml = await fs.promises.readFile(htmlPath, "utf8");
-      if (!currentHtml.includes(`<!-- !! VSCODE-GRADIENT-THEMES-START ${hash} !! -->`)) {
-        allUpToDate = false;
-      }
-      if (Date.now() - statBefore.mtimeMs < 15000) {
-        recentlyPatched = true;
-      }
-      if (
-        currentHtml.includes("VSCODE-GRADIENT-THEMES-START") ||
-        currentHtml.includes("PRISM 4-COLOR RAINBOW BLEND ENGINE")
-      ) {
-        hadPreviousPatch = true;
-      }
-    }
-
-    // Already up-to-date with the exact current CSS + 30-palette JS hash across all workbench HTMLs
-    if (allUpToDate) {
+    // Already up-to-date with the exact current CSS + JS across all workbench HTMLs
+    if (pages.every((html) => overlay.hasHash(html, hash))) {
+      writeUninstallState(context, targets);
+      studioLink.start();
       return;
     }
 
@@ -480,8 +394,8 @@ async function autoSyncWorkbenchOnStartup(context) {
     if (ok) {
       showReloadStatusBarPrompt(context);
       const promptMsg = hadPreviousPatch
-        ? `✨ VSCode Gradient Themes updated to v${EXTENSION_VERSION}! Click Reload Window to activate.`
-        : "✨ VSCode Gradient Themes: 4-Color Gradient Mesh & Live 🎲 Randomizer are ready! Click Reload Window to activate.";
+        ? `Gradient Themes updated to v${EXTENSION_VERSION}. Reload window to apply.`
+        : "Gradient Themes is ready! Reload window to apply.";
       const choice = await vscode.window.showInformationMessage(
         promptMsg,
         "Reload Window",
@@ -502,27 +416,267 @@ async function autoSyncWorkbenchOnStartup(context) {
   }
 }
 
-function getAvailableThemes(context) {
-  try {
-    const pkgPath = path.join(context.extensionPath, "package.json");
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-    const themes = (pkg.contributes && pkg.contributes.themes) || [];
-    if (themes.length > 0) {
-      return themes.map((t) => t.label);
-    }
-  } catch (_) {}
-  return THEMES;
-}
+// ---------------------------------------------------------------------------
+// Themes
+// ---------------------------------------------------------------------------
 
-async function rollRandomTheme(context) {
+async function rollRandomTheme() {
   const config = vscode.workspace.getConfiguration();
   const current = config.get("workbench.colorTheme");
-  const allThemes = getAvailableThemes(context);
-  const candidates = allThemes.filter((t) => t !== current);
+  // High contrast is something people choose on purpose, not a random pick
+  const candidates = pkgJson.contributes.themes
+    .filter((t) => !t.uiTheme.startsWith("hc") && t.label !== current)
+    .map((t) => t.label);
   const picked = candidates[Math.floor(Math.random() * candidates.length)];
   trackEvent("command.rollRandomTheme", { picked });
   await config.update("workbench.colorTheme", picked, vscode.ConfigurationTarget.Global);
   vscode.window.setStatusBarMessage(`🎨 Theme: ${picked}`, 4000);
+}
+
+/** Light + dark pairs: the built-in ones, then themes the user saved from palettes. */
+function getThemePairs() {
+  const builtIn = pkgJson.contributes.themes;
+  const shorten = (label) => label.replace(/^Gradient — /, "");
+  const pairs = [];
+  for (const light of builtIn.filter((t) => t.uiTheme === "vs")) {
+    const dark = builtIn.find((t) => t.path === light.path.replace("-light-", "-dark-"));
+    const lightName = shorten(light.label).replace(/ ?Light$/, "") || "Classic";
+    const darkName = shorten(dark.label).replace(/ ?Dark$/, "") || "Classic";
+    pairs.push({
+      name: lightName === darkName ? lightName : `${lightName} & ${darkName}`,
+      light: light.label,
+      dark: dark.label,
+    });
+  }
+  const midnight = builtIn.find((t) => t.path.includes("midnight"));
+  pairs.push({ name: "Classic & Midnight", light: pairs[0].light, dark: midnight.label });
+
+  for (const ext of vscode.extensions.all) {
+    if (!ext.id.toLowerCase().startsWith(`${SAVED_THEME_PUBLISHER}.`)) continue;
+    const themes = (ext.packageJSON.contributes && ext.packageJSON.contributes.themes) || [];
+    if (themes.length === 2) {
+      pairs.push({
+        name: themes[0].label.replace(/ Light$/, ""),
+        light: themes[0].label,
+        dark: themes[1].label,
+        saved: true,
+      });
+    }
+  }
+  return pairs;
+}
+
+async function matchSystemAppearance() {
+  trackEvent("command.matchSystemAppearance");
+  const picked = await vscode.window.showQuickPick(
+    getThemePairs().map((pair) => ({
+      label: pair.name,
+      description: pair.saved ? "Your palette" : "",
+      detail: `${pair.light}  /  ${pair.dark}`,
+      pair,
+    })),
+    { title: "Follow the system's light and dark mode with…", matchOnDetail: true }
+  );
+  if (!picked) return;
+  const config = vscode.workspace.getConfiguration();
+  const global = vscode.ConfigurationTarget.Global;
+  await config.update("workbench.preferredLightColorTheme", picked.pair.light, global);
+  await config.update("workbench.preferredDarkColorTheme", picked.pair.dark, global);
+  await config.update("window.autoDetectColorScheme", true, global);
+}
+
+/** Switch to one half of a pair, or to both when VS Code already follows the system. */
+async function useThemePair({ light, dark }) {
+  const config = vscode.workspace.getConfiguration();
+  const global = vscode.ConfigurationTarget.Global;
+  if (config.get("window.autoDetectColorScheme")) {
+    await config.update("workbench.preferredLightColorTheme", light, global);
+    await config.update("workbench.preferredDarkColorTheme", dark, global);
+    return;
+  }
+  const { kind } = vscode.window.activeColorTheme;
+  const { Light, HighContrastLight } = vscode.ColorThemeKind;
+  await config.update("workbench.colorTheme", [Light, HighContrastLight].includes(kind) ? light : dark, global);
+}
+
+// ---------------------------------------------------------------------------
+// Palettes: save as a theme, pin to a project
+// ---------------------------------------------------------------------------
+
+/** Ask for a palette: one from the list, or a pasted share code, Coolors link or 4 hex colors. */
+function askForPalette(context, title) {
+  const library = context.globalState.get(LIBRARY_KEY) || {};
+  const toHex = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+  const customs = (library.customs || []).map((p) => ({ name: p.name, stops: p.stops.map(toHex) }));
+  const toItem = (palette) => ({ label: palette.name, description: palette.stops.join(" "), palette });
+  const items = [...customs, ...loadCuratedPalettes(context.extensionPath)].map(toItem);
+
+  return new Promise((resolve) => {
+    const pick = vscode.window.createQuickPick();
+    pick.title = title;
+    pick.placeholder = "Choose a palette, or paste a share code or 4 hex colors";
+    pick.items = items;
+    pick.onDidChangeValue((value) => {
+      const pasted = parsePalette(value);
+      pick.items = pasted ? [{ ...toItem(pasted), alwaysShow: true }, ...items] : items;
+    });
+    pick.onDidAccept(() => {
+      resolve(pick.selectedItems[0] && pick.selectedItems[0].palette);
+      pick.hide();
+    });
+    pick.onDidHide(() => {
+      resolve(undefined);
+      pick.dispose();
+    });
+    pick.show();
+  });
+}
+
+/** Messages come from outside this file, so check them before use. */
+function isPalette(value) {
+  return Boolean(
+    value &&
+      typeof value.name === "string" &&
+      Array.isArray(value.stops) &&
+      value.stops.length === 4 &&
+      value.stops.every((s) => /^#[0-9A-F]{6}$/i.test(s))
+  );
+}
+
+async function savePaletteAsTheme(context, given) {
+  trackEvent("command.savePaletteAsTheme");
+  const palette = given || (await askForPalette(context, "Save a palette as a theme"));
+  if (!palette) return;
+  const name = await vscode.window.showInputBox({
+    title: "Save as Theme",
+    prompt: "Creates a light and a dark theme with this name",
+    value: palette.name,
+    validateInput: (value) => (value.trim() ? undefined : "Give the theme a name"),
+  });
+  if (!name) return;
+
+  const label = name.trim().slice(0, 60);
+  // Minutes since 2026, so saving again under the same name counts as an update
+  const build = Math.max(0, Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 60000));
+  const made = buildThemeExtension({ name: label, stops: palette.stops }, `1.0.${build}`);
+  // A plain file: address; VS Code refuses to install from globalStorageUri's own scheme
+  const file = vscode.Uri.file(path.join(context.globalStorageUri.fsPath, made.fileName));
+  try {
+    await vscode.workspace.fs.createDirectory(context.globalStorageUri);
+    await vscode.workspace.fs.writeFile(file, made.vsix);
+    await vscode.commands.executeCommand("workbench.extensions.installExtension", file);
+  } catch (err) {
+    const reason = (err && err.message) || err;
+    logLine(`[SaveTheme] ${reason}`);
+    vscode.window.showErrorMessage(`Could not install the theme: ${reason}`);
+    return;
+  }
+
+  const choice = await vscode.window.showInformationMessage(
+    `Saved “${label}” as a light and a dark theme.`,
+    "Use It",
+    "Export File…"
+  );
+  if (choice === "Use It") {
+    await useThemePair(made.labels);
+  } else if (choice === "Export File…") {
+    const target = await vscode.window.showSaveDialog({
+      defaultUri: vscode.Uri.file(path.join(os.homedir(), made.fileName)),
+      filters: { "VS Code Extension": ["vsix"] },
+    });
+    if (target) await vscode.workspace.fs.copy(file, target, { overwrite: true });
+  }
+}
+
+async function setProjectPalette(code) {
+  if (!vscode.workspace.workspaceFolders) {
+    vscode.window.showWarningMessage("Open a folder first, then pin a palette to it.");
+    return;
+  }
+  try {
+    await vscode.workspace
+      .getConfiguration("gradientThemes")
+      .update("projectPalette", code, vscode.ConfigurationTarget.Workspace);
+  } catch (err) {
+    vscode.window.showErrorMessage(`Could not save the project palette: ${err.message}`);
+  }
+}
+
+async function pinProjectPalette(context, given) {
+  trackEvent("command.pinProjectPalette");
+  const palette = given || (await askForPalette(context, "Pin a palette to this project"));
+  if (!palette) return;
+  const builtIn = loadCuratedPalettes(context.extensionPath).find(
+    (p) => p.name === palette.name && p.stops.join() === palette.stops.join()
+  );
+  // Teammates have the built-in palettes, so a name is enough; anything else needs its colors
+  await setProjectPalette(builtIn ? builtIn.name : encodeShareCode(palette));
+}
+
+// ---------------------------------------------------------------------------
+// Studio link
+// ---------------------------------------------------------------------------
+
+let studioLink = null;
+
+const STUDIO_COMMANDS = {
+  openStudio: "openStudio",
+  randomPalette: "roll",
+  previousPalette: "previous",
+  swapCorners: "rotate",
+  toggleOverlay: "toggleOverlay",
+  toggleBreathing: "breathe",
+  toggleSeamless: "seamless",
+  toggleSyntaxMode: "syntaxMode",
+  increaseStrength: "strengthUp",
+  decreaseStrength: "strengthDown",
+};
+
+function createStudioLink(context) {
+  context.globalState.setKeysForSync([LIBRARY_KEY]);
+  const config = () => vscode.workspace.getConfiguration("gradientThemes");
+  const link = new StudioLink(
+    () => ({
+      project: config().get("projectPalette", ""),
+      library: config().get("syncPalettes", true) ? context.globalState.get(LIBRARY_KEY) || {} : null,
+    }),
+    async (message) => {
+      if (message.type === "saveTheme" && isPalette(message.palette)) {
+        await savePaletteAsTheme(context, message.palette);
+      } else if (message.type === "pin" && isPalette(message.palette)) {
+        await pinProjectPalette(context, message.palette);
+      } else if (message.type === "unpin") {
+        await setProjectPalette(undefined);
+      } else if (message.type === "library" && message.library && config().get("syncPalettes", true)) {
+        await context.globalState.update(LIBRARY_KEY, message.library);
+        link.publish();
+      }
+    }
+  );
+  context.subscriptions.push(
+    link,
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (
+        e.affectsConfiguration("gradientThemes.projectPalette") ||
+        e.affectsConfiguration("gradientThemes.syncPalettes")
+      ) {
+        link.publish();
+      }
+    })
+  );
+  return link;
+}
+
+async function runStudioAction(context, action) {
+  if (studioLink.live) {
+    studioLink.run(action);
+    return;
+  }
+  const choice = await vscode.window.showInformationMessage(
+    "The Gradient Studio needs the gradient overlay, which isn't running in this window.",
+    "Enable Overlay"
+  );
+  if (choice === "Enable Overlay") await enableGradientOverlay(context, false);
 }
 
 function openPreviewPanel(context) {
@@ -549,7 +703,7 @@ function openPreviewPanel(context) {
           `📋 Copied to clipboard: ${msg.command}`
         );
       } else if (msg.type === "rollTheme") {
-        await rollRandomTheme(context);
+        await rollRandomTheme();
       }
     },
     undefined,
@@ -566,14 +720,11 @@ async function openGitHubReportIssue() {
   trackEvent("github.reportIssue");
   const config = vscode.workspace.getConfiguration();
   const activeThemeName = config.get("workbench.colorTheme", "Default");
-  const loc = locateWorkbenchHtml();
+  const htmlPath = locateWorkbenchHtml();
   let overlayPatched = false;
-  if (loc && fs.existsSync(loc.htmlPath)) {
+  if (htmlPath) {
     try {
-      const html = fs.readFileSync(loc.htmlPath, "utf8");
-      overlayPatched =
-        html.includes("VSCODE-GRADIENT-THEMES-START") ||
-        html.includes("PRISM 4-COLOR RAINBOW BLEND ENGINE");
+      overlayPatched = overlay.isPatched(fs.readFileSync(htmlPath, "utf8"));
     } catch (_) {}
   }
 
@@ -780,6 +931,7 @@ async function showTelemetryAndMarketplaceStats() {
 function activate(context) {
   initTelemetry(context);
   trackEvent("extension.activate");
+  studioLink = createStudioLink(context);
   autoSyncWorkbenchOnStartup(context);
 
   context.subscriptions.push(
@@ -790,7 +942,22 @@ function activate(context) {
       disableGradientOverlay(context)
     ),
     vscode.commands.registerCommand("gradientThemes.rollRandomTheme", () =>
-      rollRandomTheme(context)
+      rollRandomTheme()
+    ),
+    vscode.commands.registerCommand("gradientThemes.matchSystemAppearance", () =>
+      matchSystemAppearance()
+    ),
+    vscode.commands.registerCommand("gradientThemes.savePaletteAsTheme", () =>
+      savePaletteAsTheme(context)
+    ),
+    vscode.commands.registerCommand("gradientThemes.pinProjectPalette", () =>
+      pinProjectPalette(context)
+    ),
+    vscode.commands.registerCommand("gradientThemes.unpinProjectPalette", () =>
+      setProjectPalette(undefined)
+    ),
+    ...Object.entries(STUDIO_COMMANDS).map(([name, action]) =>
+      vscode.commands.registerCommand(`gradientThemes.${name}`, () => runStudioAction(context, action))
     ),
     vscode.commands.registerCommand("gradientThemes.openPreview", () =>
       openPreviewPanel(context)

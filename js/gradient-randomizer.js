@@ -5,11 +5,11 @@
  * Injected via `vscode_custom_css.imports` alongside `rainbow-gradient-light.css`.
  *
  * Controls (Zero Window Reload Required!):
- *   • Left-Click `🎲 Prism` in Status Bar (or press `Alt + Shift + G`):
+ *   • Left-Click `↻` in Status Bar (or press `Alt + Shift + G`):
  *       Rolls a new 7%–22% translucent 4-color gradient + angles live!
- *   • Right-Click or Shift-Click `🎲 Prism` (or press `Alt + Shift + 0`):
- *       Resets immediately to the Classic 4-Color Rainbow.
- *   • Cmd+Click (Mac) / Ctrl+Click (Win/Linux) `🎲 Prism`:
+ *   • Right-Click or Shift-Click `↻` (or press `Alt + Shift + 0`):
+ *       Toggles between Gradient Classic and Overlay Off.
+ *   • Cmd+Click (Mac) / Ctrl+Click (Win/Linux) `↻`:
  *       Toggles "Randomize Gradient on Startup" on/off.
  * ============================================================================
  */
@@ -30,21 +30,29 @@
   const STORAGE_KEY_SEAMLESS = "gradientThemes.randomizer.seamless.v1";
   const STORAGE_KEY_SYNTAX_MODE = "gradientThemes.randomizer.syntaxMode.v1";
   const STORAGE_KEY_HISTORY = "gradientThemes.randomizer.history.v1";
+  // Light and dark themes each remember their own palette (".light" / ".dark" is appended)
+  const STORAGE_KEY_STATE_BY_MODE = "gradientThemes.randomizer.state.v2";
+  const STORAGE_KEY_COMPONENTS_BY_MODE = "gradientThemes.randomizer.components.v2";
+  const STORAGE_KEY_THEME_OPT_IN = "gradientThemes.randomizer.themeOptIn.v1";
+  const STORAGE_KEY_LIBRARY_STAMP = "gradientThemes.randomizer.libraryStamp.v1";
+  const STORAGE_KEY_PROJECTS = "gradientThemes.randomizer.projectPalettes.v1";
 
   const COMPONENT_DEFS = [
-    { key: "editor", label: "Editor", tip: "Code Editor Canvas & Current Line" },
-    { key: "explorer", label: "Explorer", tip: "Activity Bar & Left Explorer Sidebar" },
-    { key: "chat", label: "Chat", tip: "Right AI Chat / Secondary Sidebar" },
-    { key: "terminal", label: "Terminal", tip: "Bottom Terminal / Output Panel" },
-    { key: "bars", label: "Bars", tip: "Title Bar, Editor Tabs, Breadcrumbs & Status Bar" },
-    { key: "selection", label: "Select", tip: "Text Selection Highlight (Editor, Terminal & DOM)" },
-    { key: "syntax", label: "Syntax", tip: "Gradient Code Syntax Coloring & Highlight Boxes" },
+    { key: "editor", label: "Editor", tip: "Editor background & active line" },
+    { key: "explorer", label: "Explorer", tip: "Sidebar & activity bar" },
+    { key: "chat", label: "Chat", tip: "Right sidebar & chat" },
+    { key: "terminal", label: "Terminal", tip: "Bottom panel & terminal" },
+    { key: "bars", label: "Bars", tip: "Title bar, tabs & status bar" },
+    { key: "selection", label: "Select", tip: "Text selection highlight" },
+    { key: "syntax", label: "Syntax", tip: "Code colors & match highlights" },
   ];
+
+  const DEFAULT_PALETTE_NAME = "Gradient Classic";
 
   // Curated 4-stop palettes (RGB tuples; alpha is strictly clamped to 7%–22%)
   const CURATED_PALETTES = [
     {
-      name: "Prism Classic",
+      name: DEFAULT_PALETTE_NAME,
       isDefault: true,
       stops: [
         [234, 67, 53],   // #EA4335 Red
@@ -54,7 +62,7 @@
       ],
     },
     {
-      name: "Antarctic Borealis",
+      name: "Borealis",
       stops: [
         [0, 180, 216],   // Glacier Cyan
         [72, 202, 228],  // Ice Sky
@@ -63,7 +71,7 @@
       ],
     },
     {
-      name: "Sakura Horizon",
+      name: "Sakura",
       stops: [
         [255, 117, 143], // Sakura Pink
         [255, 179, 198], // Rose Quartz
@@ -81,7 +89,7 @@
       ],
     },
     {
-      name: "Cosmic Lavender",
+      name: "Iris Dusk",
       stops: [
         [139, 92, 246],  // Amethyst
         [236, 72, 153],  // Nebula Rose
@@ -99,7 +107,7 @@
       ],
     },
     {
-      name: "Nordic Fjord",
+      name: "Fjord",
       stops: [
         [56, 189, 248],  // Fjord Blue
         [129, 140, 248], // Indigo Ice
@@ -126,7 +134,7 @@
       ],
     },
     {
-      name: "Bioluminescent Reef",
+      name: "Coral Reef",
       stops: [
         [6, 182, 212], // #06B6D4
         [16, 185, 129], // #10B981
@@ -144,7 +152,7 @@
       ],
     },
     {
-      name: "Alpine Glacier",
+      name: "Glacier",
       stops: [
         [56, 189, 248], // #38BDF8
         [129, 140, 248], // #818CF8
@@ -162,7 +170,7 @@
       ],
     },
     {
-      name: "Cyberpunk Pastel",
+      name: "Neon Pastel",
       stops: [
         [244, 63, 94], // #F43F5E
         [139, 92, 246], // #8B5CF6
@@ -171,7 +179,7 @@
       ],
     },
     {
-      name: "Desert Mirage",
+      name: "Desert Sun",
       stops: [
         [251, 146, 60], // #FB923C
         [244, 63, 94], // #F43F5E
@@ -180,7 +188,7 @@
       ],
     },
     {
-      name: "Midnight Orchid",
+      name: "Orchid",
       stops: [
         [168, 85, 247], // #A855F7
         [236, 72, 153], // #EC4899
@@ -189,7 +197,7 @@
       ],
     },
     {
-      name: "Tokyo Neon Mist",
+      name: "Tokyo Neon",
       stops: [
         [244, 63, 94], // #F43F5E
         [217, 70, 239], // #D946EF
@@ -207,7 +215,7 @@
       ],
     },
     {
-      name: "Lavender Milk Tea",
+      name: "Taro Milk Tea",
       stops: [
         [192, 132, 252], // #C084FC
         [244, 114, 182], // #F472B6
@@ -216,7 +224,7 @@
       ],
     },
     {
-      name: "Polaris Emerald",
+      name: "Emerald",
       stops: [
         [16, 185, 129], // #10B981
         [6, 182, 212], // #06B6D4
@@ -225,7 +233,7 @@
       ],
     },
     {
-      name: "Velvet Sangria",
+      name: "Sangria",
       stops: [
         [225, 29, 72], // #E11D48
         [219, 39, 119], // #DB2777
@@ -234,7 +242,7 @@
       ],
     },
     {
-      name: "Arctic Sunbeam",
+      name: "Sunbeam",
       stops: [
         [56, 189, 248], // #38BDF8
         [45, 212, 191], // #2DD4BF
@@ -243,7 +251,7 @@
       ],
     },
     {
-      name: "Pure Lagoon Cyan",
+      name: "Pure Cyan",
       stops: [
         [8, 145, 178], // #0891B2
         [6, 182, 212], // #06B6D4
@@ -252,7 +260,7 @@
       ],
     },
     {
-      name: "Pure Apricot Peach",
+      name: "Pure Peach",
       stops: [
         [234, 88, 12], // #EA580C
         [249, 115, 22], // #F97316
@@ -261,7 +269,7 @@
       ],
     },
     {
-      name: "Pure Starlight Indigo",
+      name: "Pure Indigo",
       stops: [
         [79, 70, 229], // #4F46E5
         [99, 102, 241], // #6366F1
@@ -270,7 +278,7 @@
       ],
     },
     {
-      name: "Pure Camellia Rose",
+      name: "Pure Rose",
       stops: [
         [225, 29, 72], // #E11D48
         [244, 63, 94], // #F43F5E
@@ -279,7 +287,7 @@
       ],
     },
     {
-      name: "Pure Glacier Blue",
+      name: "Pure Blue",
       stops: [
         [37, 99, 235], // #2563EB
         [59, 130, 246], // #3B82F6
@@ -288,7 +296,7 @@
       ],
     },
     {
-      name: "Pure Ceremonial Matcha",
+      name: "Pure Matcha",
       stops: [
         [5, 150, 105], // #059669
         [16, 185, 129], // #10B981
@@ -297,7 +305,7 @@
       ],
     },
     {
-      name: "Pure Sunlit Honey",
+      name: "Pure Honey",
       stops: [
         [217, 119, 6], // #D97706
         [245, 158, 11], // #F59E0B
@@ -306,12 +314,72 @@
       ],
     },
     {
-      name: "Pure Wisteria Violet",
+      name: "Pure Violet",
       stops: [
         [124, 58, 237], // #7C3AED
         [139, 92, 246], // #8B5CF6
         [167, 139, 250], // #A78BFA
         [196, 181, 253], // #C4B5FD
+      ],
+    },
+    {
+      name: "Graphite",
+      category: "muted",
+      stops: [
+        [82, 82, 91], // #52525B
+        [113, 113, 122], // #71717A
+        [161, 161, 170], // #A1A1AA
+        [212, 212, 216], // #D4D4D8
+      ],
+    },
+    {
+      name: "Terracotta",
+      category: "muted",
+      stops: [
+        [156, 74, 47], // #9C4A2F
+        [201, 123, 90], // #C97B5A
+        [224, 176, 138], // #E0B08A
+        [111, 127, 106], // #6F7F6A
+      ],
+    },
+    {
+      name: "Moss",
+      category: "muted",
+      stops: [
+        [79, 107, 46], // #4F6B2E
+        [138, 154, 75], // #8A9A4B
+        [194, 178, 128], // #C2B280
+        [91, 127, 107], // #5B7F6B
+      ],
+    },
+    {
+      name: "Fog",
+      category: "muted",
+      stops: [
+        [94, 122, 148], // #5E7A94
+        [140, 163, 181], // #8CA3B5
+        [183, 166, 184], // #B7A6B8
+        [143, 174, 159], // #8FAE9F
+      ],
+    },
+    {
+      name: "Ume",
+      category: "muted",
+      stops: [
+        [123, 75, 106], // #7B4B6A
+        [184, 138, 158], // #B88A9E
+        [138, 143, 168], // #8A8FA8
+        [216, 180, 160], // #D8B4A0
+      ],
+    },
+    {
+      name: "Meadow",
+      category: "gradient",
+      stops: [
+        [77, 124, 15], // #4D7C0F
+        [132, 204, 22], // #84CC16
+        [253, 230, 138], // #FDE68A
+        [34, 163, 85], // #22A355
       ],
     },
   ];
@@ -352,7 +420,7 @@
   }
 
   function rgba([r, g, b], alpha) {
-    const clamped = Math.max(0.02, Math.min(0.65, alpha));
+    const clamped = Math.max(0.02, Math.min(0.78, alpha));
     return `rgba(${r}, ${g}, ${b}, ${clamped.toFixed(2)})`;
   }
 
@@ -360,14 +428,14 @@
     try {
       const raw = parseFloat(localStorage.getItem(STORAGE_KEY_INTENSITY) || "1");
       if (!Number.isNaN(raw)) {
-        return Math.max(0.4, Math.min(1.8, raw));
+        return Math.max(0.2, Math.min(3.0, raw));
       }
     } catch (_) {}
     return 1.0;
   }
 
   function setIntensity(val) {
-    const clamped = Math.max(0.4, Math.min(1.8, Math.round(val * 20) / 20));
+    const clamped = Math.max(0.2, Math.min(3.0, Math.round(val * 20) / 20));
     try {
       localStorage.setItem(STORAGE_KEY_INTENSITY, String(clamped));
     } catch (_) {}
@@ -393,14 +461,175 @@
     refreshPopoverHeaderAndIntensity();
   }
 
-  function getFavorites() {
+  function normalizePaletteName(name) {
+    return name === "Prism Classic" ? DEFAULT_PALETTE_NAME : name;
+  }
+
+  function readStoredNameList(storageKey) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY_FAVS);
+      const raw = localStorage.getItem(storageKey);
       const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+      return [...new Set(parsed.map(normalizePaletteName))];
     } catch (_) {
       return [];
     }
+  }
+
+  function getWorkbench() {
+    return document.querySelector(".monaco-workbench");
+  }
+
+  function readJson(key, fallback) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key));
+      return parsed === null || parsed === undefined ? fallback : parsed;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
+  }
+
+  // ==========================================================================
+  // Which palette applies: theme, light/dark mode, project
+  // ==========================================================================
+
+  function themeMode(wb = getWorkbench()) {
+    return wb && (wb.classList.contains("vs-dark") || wb.classList.contains("hc-black"))
+      ? "dark"
+      : "light";
+  }
+
+  // Before light and dark were separate there was one palette; start both modes from it
+  (function migrateToSeparateModes() {
+    try {
+      if (localStorage.getItem(`${STORAGE_KEY_STATE_BY_MODE}.migrated`)) return;
+      [
+        [STORAGE_KEY_STATE, STORAGE_KEY_STATE_BY_MODE],
+        [STORAGE_KEY_COMPONENTS, STORAGE_KEY_COMPONENTS_BY_MODE],
+      ].forEach(([from, to]) => {
+        const saved = localStorage.getItem(from);
+        if (!saved) return;
+        localStorage.setItem(`${to}.light`, saved);
+        localStorage.setItem(`${to}.dark`, saved);
+      });
+      localStorage.setItem(`${STORAGE_KEY_STATE_BY_MODE}.migrated`, "true");
+    } catch (_) {}
+  })();
+
+  // VS Code puts the active theme's id on the workbench as a class name
+  function activeGradientTheme(wb = getWorkbench()) {
+    const match =
+      wb &&
+      /iamqazolp-vscode-gradient-themes-themes-([a-z-]+?)-color-theme-json/.exec(wb.className);
+    return match ? match[1] : "";
+  }
+
+  /** Themes where a color wash would defeat the point, until the user picks a palette there. */
+  function pausedTheme(wb = getWorkbench()) {
+    const theme = activeGradientTheme(wb);
+    if (theme !== "midnight" && !theme.startsWith("high-contrast")) return "";
+    return readJson(STORAGE_KEY_THEME_OPT_IN, []).includes(theme) ? "" : theme;
+  }
+
+  /** The colorblind themes' code colors were chosen to stay apart, so they are not recolored. */
+  function effectiveComponent(compMap, key, wb) {
+    const cfg = compMap[key] || { enabled: true, customPalette: null };
+    if (key === "syntax" && !cfg.customPalette && activeGradientTheme(wb).startsWith("colorblind")) {
+      return { ...cfg, enabled: false };
+    }
+    return cfg;
+  }
+
+  let projectCode = "";
+  let projectSession = {};
+
+  function resolveProjectPalette() {
+    if (!projectCode) return null;
+    const shared = parseSharedPalette(projectCode);
+    if (shared) return shared;
+    const wanted = projectCode.trim().toLowerCase();
+    return (
+      [...CURATED_PALETTES, ...getCustomPalettes()].find((p) => p.name.toLowerCase() === wanted) ||
+      null
+    );
+  }
+
+  function getSavedPalette() {
+    if (pausedTheme()) return { name: "Overlay Off", isNativeOff: true, isPaused: true };
+    const project = projectSession[themeMode()] || resolveProjectPalette();
+    if (project) return project;
+    const parsed = readJson(`${STORAGE_KEY_STATE_BY_MODE}.${themeMode()}`, null);
+    if (parsed && typeof parsed.name === "string") {
+      parsed.name = normalizePaletteName(parsed.name);
+    }
+    return parsed;
+  }
+
+  /** Remember the user's choice. `null` means the default palette. */
+  function storePalette(palette) {
+    const wb = getWorkbench();
+    const theme = activeGradientTheme(wb);
+    if (theme === "midnight" || theme.startsWith("high-contrast")) {
+      const others = readJson(STORAGE_KEY_THEME_OPT_IN, []).filter((t) => t !== theme);
+      const turnedOff = Boolean(palette && palette.isNativeOff);
+      writeJson(STORAGE_KEY_THEME_OPT_IN, turnedOff ? others : [...others, theme]);
+      if (turnedOff) return;
+    }
+    if (resolveProjectPalette()) {
+      // A pinned project keeps its palette; trying others only affects this window until reload
+      projectSession[themeMode(wb)] = palette || { ...CURATED_PALETTES[0] };
+      return;
+    }
+    const key = `${STORAGE_KEY_STATE_BY_MODE}.${themeMode(wb)}`;
+    if (palette) {
+      writeJson(key, palette);
+    } else {
+      localStorage.removeItem(key);
+    }
+  }
+
+  // ==========================================================================
+  // Share codes: gradient:Name:9C4A2F-C97B5A-E0B08A-6F7F6A
+  // ==========================================================================
+
+  function encodeSharedPalette(name, stops) {
+    const safe = encodeURIComponent(name).replace(
+      /[!'()*]/g,
+      (c) => `%${c.charCodeAt(0).toString(16)}`
+    );
+    return `gradient:${safe}:${stops.map((s) => rgbToHex(s).slice(1)).join("-")}`;
+  }
+
+  function parseSharedPalette(text) {
+    const match = /gradient:([^:\s]*):([0-9a-f]{6}(?:-[0-9a-f]{6}){3})(?![0-9a-f-])/i.exec(
+      String(text || "")
+    );
+    if (match) {
+      let name = "";
+      try {
+        name = decodeURIComponent(match[1]).trim().slice(0, 60);
+      } catch (_) {}
+      return { name: name || "Shared Palette", stops: match[2].split("-").map(hexToRgb) };
+    }
+    const stops = parseFourHexStops(text);
+    return stops ? { name: "Custom Hex", stops } : null;
+  }
+
+  function isMotionReduced(wb = getWorkbench()) {
+    // VS Code combines the system preference with its own workbench.reduceMotion setting
+    if (wb && wb.classList.contains("monaco-enable-motion")) return false;
+    if (wb && wb.classList.contains("monaco-reduce-motion")) return true;
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function getFavorites() {
+    return readStoredNameList(STORAGE_KEY_FAVS);
   }
 
   function toggleFavorite(name) {
@@ -414,6 +643,7 @@
     try {
       localStorage.setItem(STORAGE_KEY_FAVS, JSON.stringify(favs));
     } catch (_) {}
+    markLibraryChanged();
     renderPaletteGrid();
     refreshPopoverHeaderAndIntensity();
   }
@@ -513,6 +743,333 @@
     return null;
   }
 
+  function parseCssColorRgba(str) {
+    if (!str) return null;
+    const s = String(str).trim();
+    if (s.toLowerCase() === "white") return [255, 255, 255, 1];
+    const rgb = parseCssColorToRgb(s);
+    if (!rgb) return null;
+    if (s.startsWith("#") && s.length === 9) {
+      return [rgb[0], rgb[1], rgb[2], (parseInt(s.slice(7, 9), 16) || 0) / 255];
+    }
+    const ma = s.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\s*\)/i);
+    if (ma) {
+      const a = parseFloat(ma[1]);
+      return [rgb[0], rgb[1], rgb[2], Number.isFinite(a) ? a : 1];
+    }
+    return [rgb[0], rgb[1], rgb[2], 1];
+  }
+
+  function colorLum([r, g, b]) {
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  }
+
+  function isBrightNeutralHighlight(c) {
+    if (!c || c[3] < 0.45) return false;
+    const [r, g, b] = c;
+    const spread = Math.max(r, g, b) - Math.min(r, g, b);
+    return colorLum(c) > 0.56 && spread <= 62;
+  }
+
+  function liftDarkTerminalFgRgb(rgb) {
+    const [h, s, l] = rgbToHsl(rgb);
+    if (s < 16) {
+      return hslToRgb(h, s, Math.max(82, Math.min(92, 100 - l)));
+    }
+    return hslToRgb(h, Math.max(68, Math.min(92, s + 12)), Math.max(72, Math.min(84, l + 28)));
+  }
+
+  const DARK_XTERM_BG_CLASS_RE =
+    /\b(?:xterm-bg-(?:7|15|231|25[0-5])|tstm-ansidec-bg(?:37|107))\b/;
+  const DARK_XTERM_FG_CLASS_RE = /\b(?:xterm-fg-(?:0|8|1[6-9]|23[2-9]))\b/;
+  const DARK_XTERM_GLASS_BG = "rgba(255, 255, 255, 0.12)";
+  const observedXtermRows = typeof WeakSet !== "undefined" ? new WeakSet() : null;
+  const xtermCanvasCache = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  const canvasNeutralBoxes = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  const pendingXtermElements = new Set();
+  let xtermFlushRaf = null;
+  let cachedDarkXtermActive = false;
+  let lastSyncedDarkXtermState = null;
+
+  function isDarkTerminalOverlayActive(wb) {
+    return Boolean(
+      wb &&
+        (wb.classList.contains("vs-dark") || wb.classList.contains("hc-black")) &&
+        !wb.classList.contains("prism-native-off") &&
+        !wb.classList.contains("prism-no-terminal")
+    );
+  }
+
+  function processXtermCell(cell, darkActive) {
+    if (!cell || !cell.style || (cell.classList && cell.classList.contains("xterm-cursor"))) {
+      return;
+    }
+    const ds = cell.dataset;
+    if (!darkActive) {
+      if (ds && ds.prismBgFixed === "1") {
+        if ("prismOrigBg" in ds) {
+          cell.style.backgroundColor = ds.prismOrigBg;
+          delete ds.prismOrigBg;
+        }
+        if ("prismOrigFg" in ds) {
+          cell.style.color = ds.prismOrigFg;
+          delete ds.prismOrigFg;
+        }
+        delete ds.prismBgFixed;
+      }
+      return;
+    }
+
+    const rawBg = cell.style.backgroundColor;
+    const cls = typeof cell.className === "string" ? cell.className : "";
+    const hasBrightBgClass = !rawBg && DARK_XTERM_BG_CLASS_RE.test(cls);
+    if (!rawBg && !hasBrightBgClass) return;
+
+    let neutralized = hasBrightBgClass;
+    if (rawBg) {
+      if (rawBg === DARK_XTERM_GLASS_BG) {
+        neutralized = true;
+      } else {
+        const bgRgba = parseCssColorRgba(rawBg);
+        if (isBrightNeutralHighlight(bgRgba)) {
+          if (ds && !("prismOrigBg" in ds)) {
+            ds.prismOrigBg = rawBg;
+          }
+          cell.style.backgroundColor = DARK_XTERM_GLASS_BG;
+          if (ds) ds.prismBgFixed = "1";
+          neutralized = true;
+        }
+      }
+    }
+    if (!neutralized) return;
+
+    const rawFg = cell.style.color;
+    if (rawFg) {
+      const fgRgba = parseCssColorRgba(rawFg);
+      if (fgRgba && colorLum(fgRgba) < 0.50) {
+        if (ds && !("prismOrigFg" in ds)) {
+          ds.prismOrigFg = rawFg;
+        }
+        cell.style.color = rgbToHex(liftDarkTerminalFgRgb(fgRgba));
+        if (ds) ds.prismBgFixed = "1";
+      }
+    } else if (!hasBrightBgClass && DARK_XTERM_FG_CLASS_RE.test(cls)) {
+      if (ds && !("prismOrigFg" in ds)) {
+        ds.prismOrigFg = "";
+      }
+      cell.style.color = "var(--vscode-terminal-foreground, #E6EDF5)";
+      if (ds) ds.prismBgFixed = "1";
+    }
+  }
+
+  function processXtermContainer(node, darkActive) {
+    if (!node || !node.children) return;
+    if (node.classList && node.classList.contains("xterm-rows")) {
+      for (let i = 0; i < node.children.length; i++) {
+        processXtermContainer(node.children[i], darkActive);
+      }
+      return;
+    }
+    if (node.tagName === "SPAN") {
+      processXtermCell(node, darkActive);
+      return;
+    }
+    for (let i = 0; i < node.children.length; i++) {
+      processXtermCell(node.children[i], darkActive);
+    }
+  }
+
+  function flushPendingXtermNodes() {
+    xtermFlushRaf = null;
+    if (pendingXtermElements.size === 0) return;
+    const wb = document.querySelector(".monaco-workbench");
+    const darkActive = isDarkTerminalOverlayActive(wb);
+    cachedDarkXtermActive = darkActive;
+    const items = Array.from(pendingXtermElements);
+    pendingXtermElements.clear();
+    for (let i = 0; i < items.length; i++) {
+      const el = items[i];
+      if (!el || el.isConnected === false) continue;
+      if (el.tagName === "SPAN") {
+        processXtermCell(el, darkActive);
+      } else {
+        processXtermContainer(el, darkActive);
+      }
+    }
+  }
+
+  function scheduleXtermScan(node) {
+    if (!node || node.nodeType !== 1) return;
+    pendingXtermElements.add(node);
+    if (xtermFlushRaf) return;
+    const sched =
+      typeof requestAnimationFrame === "function"
+        ? requestAnimationFrame
+        : (fn) => setTimeout(fn, 0);
+    xtermFlushRaf = sched(flushPendingXtermNodes);
+  }
+
+  function observeXtermRowsElement(rowsEl, forceRescan, darkActive) {
+    if (!rowsEl) return;
+    let newlyAttached = false;
+    if (observedXtermRows && !observedXtermRows.has(rowsEl)) {
+      observedXtermRows.add(rowsEl);
+      newlyAttached = true;
+      if (typeof MutationObserver !== "undefined") {
+        const obs = new MutationObserver((mutations) => {
+          if (!cachedDarkXtermActive) return;
+          for (let i = 0; i < mutations.length; i++) {
+            const mut = mutations[i];
+            if (mut.type === "attributes") {
+              scheduleXtermScan(mut.target);
+            } else if (mut.addedNodes && mut.addedNodes.length > 0) {
+              for (let j = 0; j < mut.addedNodes.length; j++) {
+                const added = mut.addedNodes[j];
+                if (added && added.nodeType === 1) {
+                  scheduleXtermScan(added);
+                }
+              }
+            }
+          }
+        });
+        obs.observe(rowsEl, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["style", "class"],
+        });
+      }
+    }
+    if (newlyAttached || forceRescan) {
+      processXtermContainer(rowsEl, darkActive);
+    }
+  }
+
+  function isXtermCanvas(canvas) {
+    if (!canvas) return false;
+    if (canvas.classList && canvas.classList.contains("xterm-cursor-layer")) return false;
+    if (xtermCanvasCache && xtermCanvasCache.has(canvas)) {
+      return xtermCanvasCache.get(canvas);
+    }
+    let cur = canvas.parentElement;
+    let found = false;
+    for (let i = 0; i < 4 && cur; i++) {
+      if (cur.classList && cur.classList.contains("xterm")) {
+        found = true;
+        break;
+      }
+      cur = cur.parentElement;
+    }
+    if (xtermCanvasCache && canvas.isConnected) {
+      xtermCanvasCache.set(canvas, found);
+    }
+    return found;
+  }
+
+  function installDarkXtermCanvasHook() {
+    if (typeof CanvasRenderingContext2D === "undefined") return;
+    const proto = CanvasRenderingContext2D.prototype;
+    if (!proto || proto._prismXtermHooked) return;
+    proto._prismXtermHooked = true;
+    const origClearRect = proto.clearRect;
+    const origFillRect = proto.fillRect;
+    const origFillText = proto.fillText;
+
+    proto.clearRect = function (x, y, w, h) {
+      if (
+        cachedDarkXtermActive &&
+        w >= 40 &&
+        h >= 12 &&
+        canvasNeutralBoxes &&
+        isXtermCanvas(this.canvas)
+      ) {
+        const boxes = canvasNeutralBoxes.get(this.canvas);
+        if (boxes && boxes.length > 0) {
+          boxes.length = 0;
+        }
+      }
+      return origClearRect.call(this, x, y, w, h);
+    };
+
+    proto.fillRect = function (x, y, w, h) {
+      if (
+        cachedDarkXtermActive &&
+        w >= 3 &&
+        h >= 8 &&
+        typeof this.fillStyle === "string" &&
+        isXtermCanvas(this.canvas)
+      ) {
+        const bgRgba = parseCssColorRgba(this.fillStyle);
+        if (isBrightNeutralHighlight(bgRgba)) {
+          const prev = this.fillStyle;
+          this.fillStyle = DARK_XTERM_GLASS_BG;
+          const res = origFillRect.call(this, x, y, w, h);
+          this.fillStyle = prev;
+          if (canvasNeutralBoxes && this.canvas) {
+            let boxes = canvasNeutralBoxes.get(this.canvas);
+            if (!boxes) {
+              boxes = [];
+              canvasNeutralBoxes.set(this.canvas, boxes);
+            }
+            if (boxes.length >= 256) {
+              boxes.shift();
+            }
+            boxes.push({ x, y, r: x + w, b: y + h });
+          }
+          return res;
+        }
+      }
+      return origFillRect.call(this, x, y, w, h);
+    };
+
+    proto.fillText = function (text, x, y, maxWidth) {
+      if (
+        cachedDarkXtermActive &&
+        canvasNeutralBoxes &&
+        typeof this.fillStyle === "string" &&
+        isXtermCanvas(this.canvas)
+      ) {
+        const boxes = canvasNeutralBoxes.get(this.canvas);
+        if (boxes && boxes.length > 0) {
+          for (let i = boxes.length - 1; i >= 0; i--) {
+            const b = boxes[i];
+            if (x >= b.x - 2 && x <= b.r + 2 && y >= b.y - 2 && y <= b.b + 4) {
+              const fgRgba = parseCssColorRgba(this.fillStyle);
+              if (fgRgba && colorLum(fgRgba) < 0.50) {
+                const prev = this.fillStyle;
+                this.fillStyle = rgbToHex(liftDarkTerminalFgRgb(fgRgba));
+                const res =
+                  maxWidth !== undefined
+                    ? origFillText.call(this, text, x, y, maxWidth)
+                    : origFillText.call(this, text, x, y);
+                this.fillStyle = prev;
+                return res;
+              }
+              break;
+            }
+          }
+        }
+      }
+      return maxWidth !== undefined
+        ? origFillText.call(this, text, x, y, maxWidth)
+        : origFillText.call(this, text, x, y);
+    };
+  }
+
+  function syncDarkXtermTerminals(wb) {
+    installDarkXtermCanvasHook();
+    const darkActive = isDarkTerminalOverlayActive(wb);
+    cachedDarkXtermActive = darkActive;
+    const modeChanged = lastSyncedDarkXtermState !== darkActive;
+    lastSyncedDarkXtermState = darkActive;
+    if (!darkActive && !modeChanged) return;
+    if (!document.querySelectorAll) return;
+    const allRows = document.querySelectorAll(".xterm .xterm-rows");
+    for (let i = 0; i < allRows.length; i++) {
+      observeXtermRowsElement(allRows[i], modeChanged, darkActive);
+    }
+  }
+
   function toReadableSyntaxRgb(rgb, isDark) {
     const [h, s, l] = rgbToHsl(rgb);
     if (isDark) {
@@ -560,6 +1117,10 @@
   let lastSwatchGrad = "";
   let lastBackdropMesh = "";
 
+  const LIVE_CHROME_STYLE_ID = "prism-live-chrome-style";
+  let lastLiveChromeSig = "";
+  let lastLiveChromeOpts = null;
+
   // Non-inherited local CSS custom properties (`inherits: false` in Blink PropertyRegistry)
   // Updating these on individual containers/elements triggers kLocalStyleChange (1 node)
   // with ZERO descendant DOM tree walks (InheritedEqual() === true) and near-zero Oilpan GC!
@@ -572,13 +1133,91 @@
   ];
   const localStyledElements = new Set();
   let lastLocalVars = new WeakMap();
-  let cachedBreathingTargets = null;
-  let cachedBreathingTargetsWb = null;
-  let cachedBreathingTargetsTs = 0;
+  let cachedPartTargets = null;
+  let cachedPartTargetsWb = null;
+  let cachedPartTargetsTs = 0;
+  let cachedChromeTargets = null;
+  let cachedChromeTargetsWb = null;
+  let cachedChromeTargetsTs = 0;
   let breatheTickCount = 0;
   let lastBreathingBarByComp = null;
   let hoveredBreathingTargets = [];
   let hoveredBreathingComp = "";
+
+  function clearLiveChromeStyle() {
+    lastLiveChromeSig = "";
+    lastLiveChromeOpts = null;
+    const styleEl = document.getElementById(LIVE_CHROME_STYLE_ID);
+    if (styleEl && styleEl.textContent) {
+      styleEl.textContent = "";
+    }
+  }
+
+  function ensureLiveChromeStyleSheet(wb, opts) {
+    if (!wb || !opts) return;
+    lastLiveChromeOpts = { ...opts };
+    const isDark = wb.classList.contains("vs-dark") || wb.classList.contains("hc-black");
+    const {
+      selCss,
+      terminalBorderVCss,
+      terminalBorderHCss,
+      terminalSolidHex,
+      editorBorderVCss,
+      synBarCss,
+      synStrongCss,
+      synFrameCss,
+    } = opts;
+
+    const rules = [];
+    if (selCss) {
+      rules.push(
+        `.monaco-workbench:not(.prism-no-selection) .monaco-editor .selected-text, ` +
+          `.monaco-workbench:not(.prism-no-selection) .monaco-editor .selectionHighlight, ` +
+          `.monaco-workbench:not(.prism-no-selection) .xterm .xterm-selection, ` +
+          `.monaco-workbench:not(.prism-no-selection) #prism-dom-selection-layer { --prism-live-sel: ${selCss}; }`
+      );
+    }
+    if (terminalBorderVCss) {
+      rules.push(
+        `.monaco-workbench:not(.prism-native-off):not(.prism-no-terminal) .xterm .xterm-cursor { ` +
+          `--prism-term-cursor-v: ${terminalBorderVCss}; ` +
+          `--prism-term-cursor-h: ${terminalBorderHCss}; ` +
+          `--prism-term-cursor-solid: ${terminalSolidHex}; ` +
+          `}`
+      );
+    }
+    if (editorBorderVCss) {
+      rules.push(
+        `.monaco-workbench:not(.prism-native-off):not(.prism-no-editor) .monaco-editor .cursors-layer > .cursor { ` +
+          `--prism-ed-cursor-v: ${editorBorderVCss}; ` +
+          `}`
+      );
+    }
+    if (synBarCss) {
+      rules.push(
+        `.monaco-workbench:not(.prism-no-syntax) .monaco-editor .view-overlays :is(.wordHighlight, .wordHighlightText, .rangeHighlight, .symbolHighlight, .findMatch, .bracket-match) { ` +
+          `--prism-live-syn-bar: ${synBarCss}; --prism-live-syn-border: ${synFrameCss}; ` +
+          `}`,
+        `.monaco-workbench:not(.prism-no-syntax) .monaco-editor .view-overlays :is(.wordHighlightStrong, .currentFindMatch) { ` +
+          `--prism-live-syn-strong: ${synStrongCss}; ` +
+          `}`
+      );
+    }
+
+    const cssText = rules.join("\n");
+    const sig = `${isDark ? "d" : "l"}|${cssText}`;
+    let styleEl = document.getElementById(LIVE_CHROME_STYLE_ID);
+    if (styleEl && styleEl.isConnected && sig === lastLiveChromeSig) {
+      return;
+    }
+    lastLiveChromeSig = sig;
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = LIVE_CHROME_STYLE_ID;
+      (document.documentElement || document.head || wb).appendChild(styleEl);
+    }
+    styleEl.textContent = cssText;
+  }
 
   function registerNonInheritedCssProps() {
     if (typeof CSS === "undefined" || typeof CSS.registerProperty !== "function") return;
@@ -708,6 +1347,9 @@
     lastBreathingBarByComp = null;
     hoveredBreathingTargets = [];
     hoveredBreathingComp = "";
+    cachedPartTargetsTs = 0;
+    cachedChromeTargetsTs = 0;
+    clearLiveChromeStyle();
     const legacyLiveStyle = document.getElementById("prism-live-vars");
     if (legacyLiveStyle) legacyLiveStyle.remove();
     if (localStyledElements.size === 0) return;
@@ -934,9 +1576,10 @@
     lastSyntaxK = effectiveK;
 
     const synHexes = synRgbs.map(rgbToHex);
-    const mixRatio = Math.max(0.24, Math.min(0.76, 0.44 * effectiveK));
-    const mixRatioB = Math.min(0.82, mixRatio + 0.08);
-    const mixKey = Math.round(mixRatio * 100);
+    const kMixScale = Math.min(1.5, effectiveK);
+    const mixRatio = Math.max(0.08, Math.min(0.17, 0.11 * kMixScale));
+    const mixRatioB = Math.max(0.18, Math.min(0.34, 0.24 * kMixScale));
+    const mixKey = `${Math.round(mixRatio * 100)}_${Math.round(mixRatioB * 100)}`;
     const isPaletteMode = getSyntaxMode() === "palette";
 
     let styleEl = document.getElementById("prism-syntax-style");
@@ -982,13 +1625,41 @@
     }
 
     const [h1, h2, h3, h4] = synHexes;
-    rules.push(
-      `.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta, .hljs-doctag) { background-image: linear-gradient(95deg, ${h1} 0%, ${h2} 100%) !important; }`,
-      `.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(.hljs-string, .hljs-regexp, .hljs-addition) { background-image: linear-gradient(95deg, ${h3} 0%, ${h4} 100%) !important; }`,
-      `.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(.hljs-title, .hljs-function, .hljs-section, .hljs-built_in) { background-image: linear-gradient(95deg, ${h4} 0%, ${h1} 100%) !important; }`,
-      `.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(.hljs-type, .hljs-class, .hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-params) { background-image: linear-gradient(95deg, ${h2} 0%, ${h3} 100%) !important; }`,
-      `.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet) { background-image: linear-gradient(95deg, ${h1} 0%, ${h4} 100%) !important; }`
-    );
+    const mdRules = isPaletteMode
+      ? [
+          [".hljs-keyword, .hljs-selector-tag, .hljs-meta, .hljs-doctag", h1, h2],
+          [".hljs-string, .hljs-regexp, .hljs-addition", h3, h4],
+          [".hljs-title, .hljs-function, .hljs-section, .hljs-built_in", h4, h1],
+          [".hljs-type, .hljs-class, .hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-params", h2, h3],
+          [".hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet", h1, h4],
+        ]
+      : (isDark
+          ? [
+              [".hljs-keyword, .hljs-selector-tag, .hljs-meta, .hljs-doctag", [255, 133, 122], [252, 211, 77], 0, 1],
+              [".hljs-string, .hljs-regexp, .hljs-addition", [74, 222, 128], [125, 211, 252], 2, 3],
+              [".hljs-title, .hljs-function, .hljs-section, .hljs-built_in", [125, 211, 252], [255, 133, 122], 3, 0],
+              [".hljs-type, .hljs-class, .hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-params", [252, 211, 77], [74, 222, 128], 1, 2],
+              [".hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet", [255, 133, 122], [125, 211, 252], 0, 3],
+            ]
+          : [
+              [".hljs-keyword, .hljs-selector-tag, .hljs-meta, .hljs-doctag", [190, 18, 60], [180, 83, 9], 0, 1],
+              [".hljs-string, .hljs-regexp, .hljs-addition", [4, 120, 87], [29, 78, 216], 2, 3],
+              [".hljs-title, .hljs-function, .hljs-section, .hljs-built_in", [29, 78, 216], [190, 18, 60], 3, 0],
+              [".hljs-type, .hljs-class, .hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-params", [180, 83, 9], [4, 120, 87], 1, 2],
+              [".hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet", [190, 18, 60], [29, 78, 216], 0, 3],
+            ]
+        ).map(([sel, baseA, baseB, s1, s2]) => [
+          sel,
+          rgbToHex(lerpRgb(baseA, synRgbs[s1], mixRatio)),
+          rgbToHex(lerpRgb(baseB, synRgbs[s2], mixRatioB)),
+        ]);
+
+    for (let i = 0; i < mdRules.length; i++) {
+      const [sel, gradA, gradB] = mdRules[i];
+      rules.push(
+        `.monaco-workbench:not(.prism-no-syntax) .rendered-markdown pre code :is(${sel}) { background-image: linear-gradient(95deg, ${gradA} 0%, ${gradB} 100%) !important; }`
+      );
+    }
 
     styleEl.textContent = rules.join("\n");
   }
@@ -1018,8 +1689,7 @@
         ? cSynRgbs
         : compStops.map((s) => toReadableSyntaxRgb(s, isDark));
     const [h1, h2, h3, h4] = synRgbs.map(rgbToHex);
-    const mixPct = `${Math.round(Math.max(24, Math.min(76, 44 * effectiveK)))}%`;
-    const hexSig = `${h1}|${h2}|${h3}|${h4}|${mixPct}`;
+    const hexSig = `${h1}|${h2}|${h3}|${h4}|${Math.round(effectiveK * 100)}`;
     if (hexSig !== lastSyntaxHexSig) {
       lastSyntaxHexSig = hexSig;
       setWbProp(wb, "--g-syntax-bar", buildBarCss(compStops, compAngles, effectiveK * 0.72));
@@ -1044,7 +1714,7 @@
 
     let parsed = null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY_COMPONENTS);
+      const raw = localStorage.getItem(`${STORAGE_KEY_COMPONENTS_BY_MODE}.${themeMode()}`);
       if (raw) parsed = JSON.parse(raw);
     } catch (_) {}
 
@@ -1069,7 +1739,7 @@
         entry.customPalette.stops.length === 4
       ) {
         customPalette = {
-          name: entry.customPalette.name || "Custom",
+          name: normalizePaletteName(entry.customPalette.name || "Custom"),
           stops: entry.customPalette.stops,
           angles: entry.customPalette.angles || {
             base: 135,
@@ -1088,15 +1758,12 @@
 
   function saveComponentsConfig(nextMap) {
     cachedComponentsConfig = nextMap;
-    try {
-      localStorage.setItem(STORAGE_KEY_COMPONENTS, JSON.stringify(nextMap));
-    } catch (_) {}
+    writeJson(`${STORAGE_KEY_COMPONENTS_BY_MODE}.${themeMode()}`, nextMap);
   }
 
   function applySingleComponentCssVars(wb, compKey) {
     if (!wb || !compKey || compKey === "all") return;
-    const compMap = getComponentsConfig();
-    const cfg = compMap[compKey] || { enabled: true, customPalette: null };
+    const cfg = effectiveComponent(getComponentsConfig(), compKey, wb);
     const k = getIntensity();
     const breatheOn = isBreathingEnabled();
     const breatheCfg = getBreatheConfig();
@@ -1108,8 +1775,16 @@
       Array.isArray(cfg.customPalette.stops) &&
       cfg.customPalette.stops.length === 4;
 
+    const isDark = wb.classList.contains("vs-dark") || wb.classList.contains("hc-black");
+
     if (compKey !== "selection" && compKey !== "syntax") {
       wb.classList.toggle(`prism-custom-${compKey}`, !cfg.enabled || Boolean(hasCustom));
+    }
+    if (compKey === "terminal") {
+      wb.classList.toggle("prism-no-terminal", !cfg.enabled);
+      syncDarkXtermTerminals(wb);
+    } else if (compKey === "editor") {
+      wb.classList.toggle("prism-no-editor", !cfg.enabled);
     }
 
     if (!cfg.enabled) {
@@ -1136,8 +1811,22 @@
           setWbProp(wb, `--g-${compKey}-side`, "none");
         } else if (compKey === "terminal") {
           setWbProp(wb, "--g-terminal-panel", "none");
+          setWbProp(wb, "--g-terminal-border-v", "none");
+          setWbProp(wb, "--g-terminal-border-h", "none");
+          removeWbProp(wb, "--g-terminal-cursor-solid");
+        } else if (compKey === "editor") {
+          setWbProp(wb, "--g-editor-border-v", "none");
         }
       }
+      if (breatheTimer && lastLiveChromeOpts) {
+        if (compKey === "selection") lastLiveChromeOpts.selCss = null;
+        else if (compKey === "syntax") lastLiveChromeOpts.synBarCss = null;
+        else if (compKey === "terminal") lastLiveChromeOpts.terminalBorderVCss = null;
+        else if (compKey === "editor") lastLiveChromeOpts.editorBorderVCss = null;
+        ensureLiveChromeStyleSheet(wb, lastLiveChromeOpts);
+      }
+      cachedPartTargetsTs = 0;
+      cachedChromeTargetsTs = 0;
       return;
     }
 
@@ -1175,7 +1864,7 @@
 
     const effectiveK =
       breatheOn && breatheCfg.pulse
-        ? Math.max(0.25, Math.min(2.2, k * (1 + Math.sin(breathePhase * 0.78) * 0.24)))
+        ? Math.max(0.15, Math.min(3.4, k * (1 + Math.sin(breathePhase * 0.78) * 0.24)))
         : k;
 
     if (compKey === "selection") {
@@ -1183,7 +1872,6 @@
       setWbProp(wb, "--g-selection", buildSelectionCss(compStops, compAngles, effectiveK));
       setWbProp(wb, "--g-sel-tint", rgba(compStops[0], 0.28 * effectiveK));
     } else if (compKey === "syntax") {
-      const isDark = wb.classList.contains("vs-dark") || wb.classList.contains("hc-black");
       let synRgbs = null;
       if (hasCustom) {
         const phaseDelta = Math.max(0, breathePhase - (Number(cfg.customPalette.phaseOffset) || 0));
@@ -1203,6 +1891,15 @@
         setWbProp(wb, `--g-${compKey}-side`, "var(--g-side)");
       } else if (compKey === "terminal") {
         setWbProp(wb, "--g-terminal-panel", "var(--g-default-terminal-panel)");
+        setWbProp(wb, "--g-terminal-border-v", "var(--g-border-v)");
+        setWbProp(wb, "--g-terminal-border-h", "var(--g-border)");
+        setWbProp(
+          wb,
+          "--g-terminal-cursor-solid",
+          rgbToHex(toReadableSyntaxRgb(fallbackStops[0], isDark))
+        );
+      } else if (compKey === "editor") {
+        setWbProp(wb, "--g-editor-border-v", "var(--g-border-v)");
       }
     } else {
       setWbProp(wb, `--g-${compKey}-mesh`, buildMeshCss(compStops, compAngles, effectiveK));
@@ -1216,8 +1913,35 @@
           "--g-terminal-panel",
           buildTerminalPanelCss(compStops, compAngles, effectiveK)
         );
+        setWbProp(wb, "--g-terminal-border-v", buildVerticalBorderCss(compStops));
+        setWbProp(wb, "--g-terminal-border-h", buildHorizontalBorderCss(compStops));
+        setWbProp(
+          wb,
+          "--g-terminal-cursor-solid",
+          rgbToHex(toReadableSyntaxRgb(compStops[0], isDark))
+        );
+      } else if (compKey === "editor") {
+        setWbProp(wb, "--g-editor-border-v", buildVerticalBorderCss(compStops));
       }
     }
+    if (breatheTimer && lastLiveChromeOpts) {
+      if (compKey === "selection") {
+        lastLiveChromeOpts.selCss = buildSelectionCss(compStops, compAngles, effectiveK);
+      } else if (compKey === "terminal") {
+        lastLiveChromeOpts.terminalBorderVCss = buildVerticalBorderCss(compStops);
+        lastLiveChromeOpts.terminalBorderHCss = buildHorizontalBorderCss(compStops);
+        lastLiveChromeOpts.terminalSolidHex = rgbToHex(toReadableSyntaxRgb(compStops[0], isDark));
+      } else if (compKey === "editor") {
+        lastLiveChromeOpts.editorBorderVCss = buildVerticalBorderCss(compStops);
+      } else if (compKey === "syntax") {
+        lastLiveChromeOpts.synBarCss = buildBarCss(compStops, compAngles, effectiveK * 0.72);
+        lastLiveChromeOpts.synStrongCss = buildSelectionCss(compStops, compAngles, effectiveK * 0.85);
+        lastLiveChromeOpts.synFrameCss = buildFrameCss(compStops);
+      }
+      ensureLiveChromeStyleSheet(wb, lastLiveChromeOpts);
+    }
+    cachedPartTargetsTs = 0;
+    cachedChromeTargetsTs = 0;
   }
 
   function reapplyCurrentWorkbench(onlyCompKey) {
@@ -1233,7 +1957,7 @@
       return;
     }
     const saved = getSavedPalette();
-    applyPaletteToWorkbench(saved || null, { skipHistory: true });
+    applyPaletteToWorkbench(saved || null, { isRefresh: true });
   }
 
   function toggleComponentEnabled(compKey) {
@@ -1307,13 +2031,7 @@
   }
 
   function getRemovedPalettes() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_REMOVED);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (_) {
-      return [];
-    }
+    return readStoredNameList(STORAGE_KEY_REMOVED);
   }
 
   function saveCustomPalette(name, stops) {
@@ -1329,6 +2047,7 @@
       localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(customs));
       localStorage.setItem(STORAGE_KEY_REMOVED, JSON.stringify(removed));
     } catch (_) {}
+    markLibraryChanged();
     if (activeComponent && activeComponent !== "all") {
       setComponentPalette(activeComponent, entry);
     } else {
@@ -1350,6 +2069,7 @@
       localStorage.setItem(STORAGE_KEY_REMOVED, JSON.stringify(removed));
       localStorage.setItem(STORAGE_KEY_FAVS, JSON.stringify(favs));
     } catch (_) {}
+    markLibraryChanged();
     renderPaletteGrid();
   }
 
@@ -1357,6 +2077,7 @@
     try {
       localStorage.removeItem(STORAGE_KEY_REMOVED);
     } catch (_) {}
+    markLibraryChanged();
     renderPaletteGrid();
   }
 
@@ -1364,7 +2085,7 @@
     const removed = getRemovedPalettes();
     const tagged = CURATED_PALETTES.map((p, idx) => ({
       ...p,
-      category: idx < 12 ? "prism" : idx < 22 ? "pastel" : "pure",
+      category: p.category || (idx < 12 ? "gradient" : idx < 22 ? "pastel" : "pure"),
     })).filter((p) => !removed.includes(p.name));
     const customs = getCustomPalettes().map((p) => ({
       ...p,
@@ -1386,7 +2107,7 @@
       hslToRgb(baseHue + i * step, randInt(72, 90), randInt(54, 64))
     );
     return {
-      name: `Prism #${baseHue}°`,
+      name: `Gradient #${baseHue}°`,
       stops,
       angles: {
         base: randInt(115, 160),
@@ -1440,7 +2161,7 @@
     const rotated = reverse
       ? [currentStops[3], currentStops[2], currentStops[1], currentStops[0]]
       : [currentStops[1], currentStops[2], currentStops[3], currentStops[0]];
-    const currentName = targetPalette.name || "Prism Classic";
+    const currentName = targetPalette.name || DEFAULT_PALETTE_NAME;
     const nextEntry = {
       name: currentName.endsWith(" ⇄") ? currentName : `${currentName} ⇄`,
       stops: rotated,
@@ -1584,10 +2305,11 @@
 
   function buildSelectionCss(cStops, cAngles, kVal) {
     const [s1, s2, s3, s4] = cStops;
-    return `linear-gradient(${Math.round(cAngles.bar)}deg, ${rgba(s1, 0.30 * kVal)} 0%, ${rgba(
+    const kSel = Math.min(1.75, kVal);
+    return `linear-gradient(${Math.round(cAngles.bar)}deg, ${rgba(s1, 0.30 * kSel)} 0%, ${rgba(
       s2,
-      0.25 * kVal
-    )} 33%, ${rgba(s3, 0.25 * kVal)} 66%, ${rgba(s4, 0.32 * kVal)} 100%)`;
+      0.25 * kSel
+    )} 33%, ${rgba(s3, 0.25 * kSel)} 66%, ${rgba(s4, 0.32 * kSel)} 100%)`;
   }
 
   function buildFrameCss(cStops) {
@@ -1598,9 +2320,28 @@
     )} 33%, ${rgba(s3, 0.66)} 66%, ${rgba(s4, 0.76)} 100%)`;
   }
 
+  function buildHorizontalBorderCss(cStops) {
+    const [s1, s2, s3, s4] = cStops;
+    return `linear-gradient(90deg, ${rgbToHex(s1)} 0%, ${rgbToHex(
+      s2
+    )} 33%, ${rgbToHex(s3)} 66%, ${rgbToHex(s4)} 100%)`;
+  }
+
+  function buildVerticalBorderCss(cStops) {
+    const [s1, s2, s3, s4] = cStops;
+    return `linear-gradient(180deg, ${rgbToHex(s1)} 0%, ${rgbToHex(
+      s2
+    )} 33%, ${rgbToHex(s3)} 66%, ${rgbToHex(s4)} 100%)`;
+  }
+
   function writeGradientCssVars(wb, stops, angles, k, coords, opts) {
     const fromBreatheTick = Boolean(opts && opts.fromBreatheTick);
     clearLocalBreathingProps();
+    wb.classList.remove("prism-native-off");
+    if (!fromBreatheTick) {
+      syncDarkXtermTerminals(wb);
+    }
+    const isDark = wb.classList.contains("vs-dark") || wb.classList.contains("hc-black");
     const [c1, c2, c3, c4] = stops;
     const defaultMeshCss = buildMeshCss(stops, angles, k, coords);
     const defaultTerminalPanelCss = buildTerminalPanelCss(stops, angles, k, coords);
@@ -1639,21 +2380,8 @@
       )} 50%, ${rgba(c4, 0.18 * k)} 100%)`
     );
 
-    setWbProp(
-      wb,
-      "--g-border",
-      `linear-gradient(90deg, ${rgbToHex(c1)} 0%, ${rgbToHex(
-        c2
-      )} 33%, ${rgbToHex(c3)} 66%, ${rgbToHex(c4)} 100%)`
-    );
-
-    setWbProp(
-      wb,
-      "--g-border-v",
-      `linear-gradient(180deg, ${rgbToHex(c1)} 0%, ${rgbToHex(
-        c2
-      )} 33%, ${rgbToHex(c3)} 66%, ${rgbToHex(c4)} 100%)`
-    );
+    setWbProp(wb, "--g-border", buildHorizontalBorderCss(stops));
+    setWbProp(wb, "--g-border-v", buildVerticalBorderCss(stops));
 
     const compMap = getComponentsConfig();
     const breatheOn = isBreathingEnabled();
@@ -1663,7 +2391,7 @@
 
     COMPONENT_DEFS.forEach((def) => {
       const key = def.key;
-      const cfg = compMap[key] || { enabled: true, customPalette: null };
+      const cfg = effectiveComponent(compMap, key, wb);
       const hasCustom =
         cfg.customPalette &&
         Array.isArray(cfg.customPalette.stops) &&
@@ -1671,6 +2399,11 @@
 
       if (key !== "selection" && key !== "syntax") {
         wb.classList.toggle(`prism-custom-${key}`, !cfg.enabled || Boolean(hasCustom));
+      }
+      if (key === "terminal") {
+        wb.classList.toggle("prism-no-terminal", !cfg.enabled);
+      } else if (key === "editor") {
+        wb.classList.toggle("prism-no-editor", !cfg.enabled);
       }
 
       if (!cfg.enabled) {
@@ -1697,6 +2430,11 @@
             setWbProp(wb, `--g-${key}-side`, "none");
           } else if (key === "terminal") {
             setWbProp(wb, "--g-terminal-panel", "none");
+            setWbProp(wb, "--g-terminal-border-v", "none");
+            setWbProp(wb, "--g-terminal-border-h", "none");
+            removeWbProp(wb, "--g-terminal-cursor-solid");
+          } else if (key === "editor") {
+            setWbProp(wb, "--g-editor-border-v", "none");
           }
         }
         return;
@@ -1724,6 +2462,15 @@
             setWbProp(wb, `--g-${key}-side`, "var(--g-side)");
           } else if (key === "terminal") {
             setWbProp(wb, "--g-terminal-panel", "var(--g-default-terminal-panel)");
+            setWbProp(wb, "--g-terminal-border-v", "var(--g-border-v)");
+            setWbProp(wb, "--g-terminal-border-h", "var(--g-border)");
+            setWbProp(
+              wb,
+              "--g-terminal-cursor-solid",
+              rgbToHex(toReadableSyntaxRgb(stops[0], isDark))
+            );
+          } else if (key === "editor") {
+            setWbProp(wb, "--g-editor-border-v", "var(--g-border-v)");
           }
         }
         return;
@@ -1753,7 +2500,6 @@
         setWbProp(wb, "--g-selection", buildSelectionCss(compStops, compAngles, k));
         setWbProp(wb, "--g-sel-tint", rgba(compStops[0], 0.28 * k));
       } else if (key === "syntax") {
-        const isDark = wb.classList.contains("vs-dark") || wb.classList.contains("hc-black");
         const customBaseSyn = cfg.customPalette.stops.map((s) => toReadableSyntaxRgb(s, isDark));
         const customSynRgbs = shimmerOn
           ? getShiftedStops(customBaseSyn, phaseDelta * 0.16)
@@ -1771,6 +2517,15 @@
             "--g-terminal-panel",
             buildTerminalPanelCss(compStops, compAngles, k, coords)
           );
+          setWbProp(wb, "--g-terminal-border-v", buildVerticalBorderCss(compStops));
+          setWbProp(wb, "--g-terminal-border-h", buildHorizontalBorderCss(compStops));
+          setWbProp(
+            wb,
+            "--g-terminal-cursor-solid",
+            rgbToHex(toReadableSyntaxRgb(compStops[0], isDark))
+          );
+        } else if (key === "editor") {
+          setWbProp(wb, "--g-editor-border-v", buildVerticalBorderCss(compStops));
         }
       }
     });
@@ -1807,21 +2562,15 @@
     }
   }
 
-  function getBreathingTargets(wb) {
+  function getPartTargets(wb) {
     const now = performance.now();
-    if (
-      cachedBreathingTargets &&
-      cachedBreathingTargetsWb === wb &&
-      now - cachedBreathingTargetsTs < 900
-    ) {
-      return cachedBreathingTargets;
+    if (cachedPartTargets && cachedPartTargetsWb === wb && now - cachedPartTargetsTs < 900) {
+      return cachedPartTargets;
     }
-    cachedBreathingTargetsWb = wb;
-    cachedBreathingTargetsTs = now;
-
+    cachedPartTargetsWb = wb;
+    cachedPartTargetsTs = now;
     const q = (sel) => Array.from(wb.querySelectorAll(sel));
-    const targets = {
-      // Split-Panel / Custom Component Container Elements
+    cachedPartTargets = {
       editorParts: q(".part.editor"),
       explorerParts: q(".part.activitybar, .part.sidebar"),
       chatParts: q(".part.auxiliarybar, .part.sessionspart"),
@@ -1834,7 +2583,25 @@
       barsParts: q(
         ".part.titlebar, .part.banner, .part.statusbar, .editor-group-container > .title > .tabs-and-actions-container"
       ),
-      // Active UI Chrome Elements (~8-12 nodes total across the window)
+    };
+    return cachedPartTargets;
+  }
+
+  function getChromeTargets(wb, partTargets) {
+    const now = performance.now();
+    if (
+      cachedChromeTargets &&
+      cachedChromeTargetsWb === wb &&
+      now - cachedChromeTargetsTs < 900
+    ) {
+      return cachedChromeTargets;
+    }
+    cachedChromeTargetsWb = wb;
+    cachedChromeTargetsTs = now;
+
+    const q = (sel) => Array.from(wb.querySelectorAll(sel));
+    const targets = {
+      // Active UI Chrome Elements (Cursors, Selections & Highlight Boxes are synced via #prism-live-chrome-style)
       statusPills: q("#prism-randomizer-breathe, #prism-randomizer-chevron"),
       editorBar: q(
         ".monaco-editor .view-overlays .current-line, .monaco-editor .margin-view-overlays .current-line-margin"
@@ -1866,15 +2633,6 @@
       barsSticky: q(
         '.quick-input-widget .monaco-tree-sticky-container:not(.empty), .part.statusbar > .items-container > .statusbar-item:is([id="iamqazolp.vscode-gradient-themes"], [id^="iamqazolp.vscode-gradient-themes."], [aria-label*="Reload for Gradient"]) > a.statusbar-item-label'
       ),
-      selectionBar: q(
-        ".monaco-editor .selected-text, .monaco-editor .selectionHighlight, .xterm .xterm-selection div, #prism-dom-selection-layer .prism-dom-sel-rect"
-      ),
-      syntaxBar: q(
-        ".monaco-editor .view-overlays :is(.wordHighlight, .wordHighlightText, .rangeHighlight, .symbolHighlight, .findMatch, .bracket-match)"
-      ),
-      syntaxStrong: q(
-        ".monaco-editor .view-overlays :is(.wordHighlightStrong, .currentFindMatch)"
-      ),
       editorSash: q(
         ".part.editor :is(.monaco-grid-view, .monaco-split-view2) .monaco-sash.vertical"
       ),
@@ -1884,8 +2642,6 @@
       horizontalSliders: q(
         ".monaco-scrollable-element > .scrollbar.visible.horizontal > .slider"
       ),
-      editorCursors: q(".monaco-editor .cursors-layer .cursor"),
-      terminalCursors: q(".xterm .xterm-cursor"),
     };
 
     if (
@@ -1904,6 +2660,11 @@
 
     // Prune any element that is no longer active/selected so it reverts cleanly to workbench CSS
     const activeSet = new Set();
+    if (partTargets) {
+      Object.values(partTargets).forEach((arr) => {
+        for (let i = 0; i < arr.length; i++) activeSet.add(arr[i]);
+      });
+    }
     Object.values(targets).forEach((arr) => {
       for (let i = 0; i < arr.length; i++) activeSet.add(arr[i]);
     });
@@ -1927,11 +2688,12 @@
       }
     });
 
-    cachedBreathingTargets = targets;
+    cachedChromeTargets = targets;
     return targets;
   }
 
   function updateBreathingTargets(wb, stops, angles, k, coords, tickCount, syntaxRgbs) {
+    const isDark = wb.classList.contains("vs-dark") || wb.classList.contains("hc-black");
     const [c1, c2, c3, c4] = stops;
     const splitMode = !isSeamlessEnabled();
     const defaultMeshCss = buildMeshCss(stops, angles, k, coords);
@@ -1950,7 +2712,7 @@
     const waveOn = breatheCfg.wave;
 
     const resolveCompSpec = (key, sharedBar, sharedFrame) => {
-      const cfg = compMap[key] || { enabled: true, customPalette: null };
+      const cfg = effectiveComponent(compMap, key, wb);
       if (!cfg.enabled) return null;
       const hasCustom =
         cfg.customPalette &&
@@ -1992,7 +2754,7 @@
       };
     };
 
-    const targets = getBreathingTargets(wb);
+    const partTargets = getPartTargets(wb);
     const sharedBarCss = buildBarCss(stops, angles, k);
     const sharedFrameCss = buildFrameCss(stops);
 
@@ -2010,7 +2772,7 @@
         const mesh = editorSpec.hasCustom
           ? buildMeshCss(editorSpec.stops, editorSpec.angles, k, coords)
           : defaultMeshCss;
-        setLocalPropsOnList(targets.editorParts, "--prism-local-bg", mesh);
+        setLocalPropsOnList(partTargets.editorParts, "--prism-local-bg", mesh);
       }
     }
     if (splitMode || (explorerSpec && explorerSpec.hasCustom)) {
@@ -2018,7 +2780,7 @@
         const bg = splitMode
           ? buildSideCss(explorerSpec.stops, explorerSpec.angles, k)
           : buildMeshCss(explorerSpec.stops, explorerSpec.angles, k, coords);
-        setLocalPropsOnList(targets.explorerParts, "--prism-local-bg", bg);
+        setLocalPropsOnList(partTargets.explorerParts, "--prism-local-bg", bg);
       }
     }
     if (splitMode || (chatSpec && chatSpec.hasCustom)) {
@@ -2026,7 +2788,7 @@
         const bg = splitMode
           ? buildSideCss(chatSpec.stops, chatSpec.angles, k)
           : buildMeshCss(chatSpec.stops, chatSpec.angles, k, coords);
-        setLocalPropsOnList(targets.chatParts, "--prism-local-bg", bg);
+        setLocalPropsOnList(partTargets.chatParts, "--prism-local-bg", bg);
       }
     }
     if (splitMode || (terminalSpec && terminalSpec.hasCustom)) {
@@ -2034,19 +2796,19 @@
         const bg = splitMode
           ? buildTerminalPanelCss(terminalSpec.stops, terminalSpec.angles, k, coords)
           : buildMeshCss(terminalSpec.stops, terminalSpec.angles, k, coords);
-        setLocalPropsOnList(targets.terminalParts, "--prism-local-bg", bg);
+        setLocalPropsOnList(partTargets.terminalParts, "--prism-local-bg", bg);
         if (splitMode) {
-          setLocalPropsOnList(targets.terminalTitleParts, "--prism-local-bar", terminalSpec.barCss);
+          setLocalPropsOnList(partTargets.terminalTitleParts, "--prism-local-bar", terminalSpec.barCss);
         }
       }
     }
     if (splitMode || (barsSpec && barsSpec.hasCustom)) {
       if (barsSpec) {
         if (splitMode) {
-          setLocalPropsOnList(targets.barsParts, "--prism-local-bar", barsSpec.barCss);
+          setLocalPropsOnList(partTargets.barsParts, "--prism-local-bar", barsSpec.barCss);
         } else {
           setLocalPropsOnList(
-            targets.barsParts,
+            partTargets.barsParts,
             "--prism-local-bg",
             buildMeshCss(barsSpec.stops, barsSpec.angles, k, coords)
           );
@@ -2054,14 +2816,9 @@
       }
     }
 
-    const sharedBorderVCss = `linear-gradient(180deg, ${rgbToHex(c1)} 0%, ${rgbToHex(
-      c2
-    )} 33%, ${rgbToHex(c3)} 66%, ${rgbToHex(c4)} 100%)`;
-
+    const sharedBorderVCss = buildVerticalBorderCss(stops);
     const editorBorderVCss = editorSpec
-      ? `linear-gradient(180deg, ${rgbToHex(editorSpec.stops[0])} 0%, ${rgbToHex(
-          editorSpec.stops[1]
-        )} 33%, ${rgbToHex(editorSpec.stops[2])} 66%, ${rgbToHex(editorSpec.stops[3])} 100%)`
+      ? buildVerticalBorderCss(editorSpec.stops)
       : sharedBorderVCss;
 
     lastBreathingBarByComp = {
@@ -2088,13 +2845,12 @@
       }
     }
 
-    // 3. Update small UI chrome elements (sticky bars, active tabs, selected files, selection, statusbar swatch)
-    //    every 200ms (5 FPS) with non-inherited --prism-local-bar / --prism-local-border (0 subtree walks!)
-    if (tickCount % 2 !== 0) return;
+    // 3. Update small UI chrome elements (sticky bars, active tabs, selected files, sliders, statusbar swatch)
+    //    and live cursor/selection stylesheet (#prism-live-chrome-style) at 5 FPS (or immediately on invalidation)
+    if (tickCount % 2 !== 0 && lastLiveChromeSig && cachedChromeTargetsTs !== 0) return;
 
-    const liveGrad = `linear-gradient(90deg, ${rgbToHex(c1)} 0%, ${rgbToHex(
-      c2
-    )} 33%, ${rgbToHex(c3)} 66%, ${rgbToHex(c4)} 100%)`;
+    const targets = getChromeTargets(wb, partTargets);
+    const liveGrad = buildHorizontalBorderCss(stops);
     if (liveGrad !== lastSwatchGrad) {
       lastSwatchGrad = liveGrad;
       const swatchEl = document.getElementById("prism-randomizer-swatch");
@@ -2116,7 +2872,6 @@
       setLocalPropsOnList(targets.editorSash, "--prism-local-frame", editorBorderVCss);
       setLocalPropsOnList(targets.verticalSliders, "--prism-local-border-v", editorBorderVCss);
       setLocalPropsOnList(targets.horizontalSliders, "--prism-local-border", editorSpec.frameCss);
-      setLocalPropsOnList(targets.editorCursors, "--prism-local-border-v", editorBorderVCss);
     }
     if (explorerSpec) {
       setLocalPropsOnList(
@@ -2151,11 +2906,6 @@
       );
     }
     if (terminalSpec) {
-      const terminalBorderVCss = `linear-gradient(180deg, ${rgbToHex(
-        terminalSpec.stops[0]
-      )} 0%, ${rgbToHex(terminalSpec.stops[1])} 33%, ${rgbToHex(
-        terminalSpec.stops[2]
-      )} 66%, ${rgbToHex(terminalSpec.stops[3])} 100%)`;
       setLocalPropsOnList(
         targets.terminalBar,
         "--prism-local-bar",
@@ -2169,11 +2919,6 @@
         terminalSpec.barCss,
         "--prism-local-frame",
         terminalSpec.frameCss
-      );
-      setLocalPropsOnList(
-        targets.terminalCursors,
-        "--prism-local-border-v",
-        terminalBorderVCss
       );
     }
     if (barsSpec) {
@@ -2192,14 +2937,34 @@
         barsSpec.frameCss
       );
     }
-    if (selectionSpec) {
-      const selCss = buildSelectionCss(selectionSpec.stops, selectionSpec.angles, k);
-      setLocalPropsOnList(targets.selectionBar, "--prism-local-bar", selCss);
-    }
+
+    const selCss = selectionSpec
+      ? buildSelectionCss(selectionSpec.stops, selectionSpec.angles, k)
+      : null;
+    const terminalBorderVCss = terminalSpec ? buildVerticalBorderCss(terminalSpec.stops) : null;
+    const terminalBorderHCss = terminalSpec ? buildHorizontalBorderCss(terminalSpec.stops) : null;
+    const terminalSolidHex = terminalSpec
+      ? rgbToHex(toReadableSyntaxRgb(terminalSpec.stops[0], isDark))
+      : null;
+    const synBarCss = syntaxSpec ? buildBarCss(syntaxSpec.stops, syntaxSpec.angles, k * 0.72) : null;
+    const synStrongCss = syntaxSpec
+      ? buildSelectionCss(syntaxSpec.stops, syntaxSpec.angles, k * 0.85)
+      : null;
+
+    ensureLiveChromeStyleSheet(wb, {
+      selCss,
+      terminalBorderVCss,
+      terminalBorderHCss,
+      terminalSolidHex,
+      editorBorderVCss: editorSpec ? editorBorderVCss : null,
+      synBarCss,
+      synStrongCss,
+      synFrameCss: syntaxSpec ? syntaxSpec.frameCss : null,
+    });
+
     if (syntaxSpec) {
       let targetSynRgbs = syntaxRgbs;
       if (syntaxSpec.hasCustom) {
-        const isDark = wb.classList.contains("vs-dark") || wb.classList.contains("hc-black");
         const cfg = compMap.syntax;
         const phaseDelta = Math.max(0, breathePhase - (Number(cfg.customPalette.phaseOffset) || 0));
         const customBaseSyn = cfg.customPalette.stops.map((s) => toReadableSyntaxRgb(s, isDark));
@@ -2207,16 +2972,6 @@
           ? getShiftedStops(customBaseSyn, phaseDelta * 0.16)
           : customBaseSyn;
       }
-      const synBarCss = buildBarCss(syntaxSpec.stops, syntaxSpec.angles, k * 0.72);
-      const synStrongCss = buildSelectionCss(syntaxSpec.stops, syntaxSpec.angles, k * 0.85);
-      setLocalPropsOnList(
-        targets.syntaxBar,
-        "--prism-local-bar",
-        synBarCss,
-        "--prism-local-border",
-        syntaxSpec.frameCss
-      );
-      setLocalPropsOnList(targets.syntaxStrong, "--prism-local-bar", synStrongCss);
       ensureSyntaxStyleSheet(
         wb,
         false,
@@ -2232,10 +2987,7 @@
         activeComponent && activeComponent !== "all"
           ? getActiveTargetPalette(activeComponent).stops
           : stops;
-      const [tc1, tc2, tc3, tc4] = activeTargetStops;
-      const targetGrad = `linear-gradient(90deg, ${rgbToHex(tc1)} 0%, ${rgbToHex(
-        tc2
-      )} 33%, ${rgbToHex(tc3)} 66%, ${rgbToHex(tc4)} 100%)`;
+      const targetGrad = buildHorizontalBorderCss(activeTargetStops);
       const previewBar = document.getElementById("pp-builder-preview-bar");
       if (previewBar) {
         previewBar.style.backgroundImage = targetGrad;
@@ -2249,11 +3001,17 @@
       breatheTimer = null;
     }
     if (!isBreathingEnabled()) {
-      const hadActiveBreathing = localStyledElements.size > 0;
+      const hadActiveBreathing = localStyledElements.size > 0 || Boolean(lastLiveChromeSig);
       clearLocalBreathingProps();
       if (hadActiveBreathing) {
         reapplyCurrentWorkbench();
       }
+      return;
+    }
+    if (isMotionReduced()) {
+      detachBreathingHoverListener();
+      clearLocalBreathingProps();
+      applyPaletteToWorkbench(getSavedPalette(), { isRefresh: true });
       return;
     }
     if (!isWindowActive()) {
@@ -2316,9 +3074,7 @@
               panel: 105,
             }),
           };
-          try {
-            localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(completed));
-          } catch (_) {}
+          storePalette(completed);
           updateStatusBarPill(completed.name, null);
           if (isPopoverOpen()) {
             if (activeComponent === "all") {
@@ -2373,7 +3129,7 @@
       // 3. Inhale / Exhale Opacity Pulse (Zero offset at breathePhase = 0)
       const baseK = getIntensity();
       const effectiveK = cfg.pulse
-        ? Math.max(0.25, Math.min(2.2, baseK * (1 + Math.sin(breathePhase * 0.78) * 0.24)))
+        ? Math.max(0.15, Math.min(3.4, baseK * (1 + Math.sin(breathePhase * 0.78) * 0.24)))
         : baseK;
 
       // 4. Full-Workbench Wave
@@ -2421,7 +3177,7 @@
     startOrStopBreathingAurora();
     const saved = getSavedPalette();
     updateStatusBarPill(
-      saved ? saved.name : "Prism Classic",
+      saved ? saved.name : DEFAULT_PALETTE_NAME,
       saved ? saved.stops : null,
       saved && saved.isNativeOff
     );
@@ -2498,13 +3254,15 @@
   function applyPaletteToWorkbench(palette, opts) {
     const wb = document.querySelector(".monaco-workbench");
     if (!wb) return;
+    // Repainting what is already saved, as opposed to the user choosing something
+    const isRefresh = Boolean(opts && opts.isRefresh);
     syncSeamlessClass(wb);
     const k = getIntensity();
 
-    if (!opts || !opts.skipHistory) {
+    if (!isRefresh && !(opts && opts.skipHistory)) {
       const currentSaved = getSavedPalette();
-      const targetName = !palette || palette.isDefault ? "Prism Classic" : palette.name;
-      const currentName = currentSaved ? currentSaved.name : "Prism Classic";
+      const targetName = !palette || palette.isDefault ? DEFAULT_PALETTE_NAME : palette.name;
+      const currentName = currentSaved ? currentSaved.name : DEFAULT_PALETTE_NAME;
       if (
         targetName !== currentName ||
         (palette &&
@@ -2515,7 +3273,7 @@
       ) {
         pushRollHistory(
           currentSaved || {
-            name: "Prism Classic",
+            name: DEFAULT_PALETTE_NAME,
             isDefault: true,
             stops: CURATED_PALETTES[0].stops,
           }
@@ -2533,6 +3291,7 @@
     if (palette && palette.isNativeOff) {
       // Turn off the 4-color overlay so the pure single-color theme shines through natively
       clearLocalBreathingProps();
+      wb.classList.add("prism-native-off");
       setBackdropMesh(wb, "none");
       ["--g-r1", "--g-r2", "--g-r3", "--g-r4"].forEach((prop) =>
         setWbProp(wb, prop, "transparent")
@@ -2549,7 +3308,11 @@
         "--g-explorer-side",
         "--g-chat-side",
         "--g-terminal-panel",
+        "--g-terminal-border-v",
+        "--g-terminal-border-h",
+        "--g-editor-border-v",
       ].forEach((prop) => setWbProp(wb, prop, "none"));
+      removeWbProp(wb, "--g-terminal-cursor-solid");
       COMPONENT_DEFS.forEach((def) => {
         if (def.key === "selection" || def.key === "syntax") return;
         wb.classList.remove(`prism-custom-${def.key}`);
@@ -2580,13 +3343,9 @@
       );
       disableSyntaxCssVars(wb);
       clearDomSelectionOverlay();
-      try {
-        localStorage.setItem(
-          STORAGE_KEY_STATE,
-          JSON.stringify({ name: "Theme Native", isNativeOff: true })
-        );
-      } catch (_) {}
-      updateStatusBarPill("Theme Native", null, true);
+      syncDarkXtermTerminals(wb);
+      if (!isRefresh) storePalette({ name: "Overlay Off", isNativeOff: true });
+      updateStatusBarPill("Overlay Off", null, true);
       if (isPopoverOpen()) {
         renderPaletteGrid();
         refreshPopoverHeaderAndIntensity();
@@ -2595,9 +3354,7 @@
     }
 
     const isDefaultPrism = !palette || palette.isDefault;
-    if (isDefaultPrism) {
-      localStorage.removeItem(STORAGE_KEY_STATE);
-    }
+    if (!isRefresh) storePalette(isDefaultPrism ? null : palette);
 
     const activePalette = isDefaultPrism ? CURATED_PALETTES[0] : palette;
     const angles = activePalette.angles || {
@@ -2608,12 +3365,6 @@
     };
 
     writeGradientCssVars(wb, activePalette.stops, angles, k);
-
-    if (!isDefaultPrism) {
-      try {
-        localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(palette));
-      } catch (_) {}
-    }
 
     updateStatusBarPill(activePalette.name, activePalette.stops, false);
     if (isPopoverOpen()) {
@@ -2626,11 +3377,11 @@
 
   function toggleResetOrNative() {
     const saved = getSavedPalette();
-    if (!saved) {
-      // Currently on Prism Classic -> switch to Theme Native (Overlay Off)
-      applyPaletteToWorkbench({ name: "Theme Native", isNativeOff: true });
+    if (!saved || saved.isDefault) {
+      // Currently on Gradient Classic -> switch to Overlay Off
+      applyPaletteToWorkbench({ name: "Overlay Off", isNativeOff: true });
     } else {
-      // Currently on a randomized palette or Theme Native -> reset to Prism Classic
+      // Currently on a custom palette or Overlay Off -> reset to Gradient Classic
       applyPaletteToWorkbench(null);
     }
   }
@@ -2641,18 +3392,22 @@
     const sbBreatheEl = document.getElementById("prism-randomizer-breathe");
 
     const autoOn = localStorage.getItem(STORAGE_KEY_AUTO) === "true";
-    const breatheOn = isBreathingEnabled();
+    const motionReduced = isMotionReduced();
+    const breatheOn = isBreathingEnabled() && !motionReduced;
     if (sbBreatheEl) {
       sbBreatheEl.classList.toggle("active", breatheOn);
+      sbBreatheEl.title = motionReduced
+        ? "Paused because your system or VS Code asks for reduced motion"
+        : "Animate colors gently (Alt+Shift+B)";
     }
     const k = Math.round(getIntensity() * 100);
     const kSuffix = k !== 100 ? ` (${k}%)` : "";
     if (rollEl) {
       rollEl.title =
-        `↻ ${name || "Prism Classic"}${kSuffix}${breatheOn ? " • Breathing" : ""}${autoOn ? " • Auto" : ""}\n` +
-        "• Left-Click (or Alt+Shift+G): Roll random gradient\n" +
-        "• Right-Click / Shift+Click (or Alt+Shift+0): Cycle Prism Classic / Theme Native (Off)\n" +
-        "• Cmd/Ctrl+Click: Toggle Auto-Randomize on Startup";
+        `↻ ${name || DEFAULT_PALETTE_NAME}${kSuffix}${breatheOn ? " • Breathing" : ""}${autoOn ? " • Auto" : ""}\n` +
+        "• Click (or Alt+Shift+G): Random palette\n" +
+        "• Right-Click / Shift+Click (or Alt+Shift+0): Toggle overlay on/off\n" +
+        "• Cmd/Ctrl+Click: Auto-randomize on startup";
     }
 
     if (swatchEl) {
@@ -2699,9 +3454,10 @@
     const labelMap = {
       all: `All (${all.length})`,
       favs: favCount > 0 ? `Favs (${favCount})` : "Favs",
-      prism: "Prism",
+      gradient: "Gradient",
       pastel: "Pastel",
       pure: "Pure",
+      muted: "Muted",
       custom: customCount > 0 ? `Custom (${customCount})` : "Custom",
     };
 
@@ -2744,7 +3500,8 @@
     if (slider) slider.value = String(kPct);
     if (label) label.textContent = `${kPct}%`;
 
-    const breatheOn = isBreathingEnabled();
+    const motionReduced = isMotionReduced();
+    const breatheOn = isBreathingEnabled() && !motionReduced;
     const breatheBtn = document.getElementById("pp-btn-breathe");
     if (breatheBtn) {
       breatheBtn.classList.toggle("active", breatheOn);
@@ -2759,7 +3516,10 @@
 
     const breatheStatus = document.getElementById("pp-breathe-status");
     if (breatheStatus) {
-      breatheStatus.textContent = breatheOn ? "ACTIVE" : "PAUSED";
+      breatheStatus.textContent = motionReduced ? "REDUCED MOTION" : breatheOn ? "ACTIVE" : "PAUSED";
+      breatheStatus.title = motionReduced
+        ? "Your system or the workbench.reduceMotion setting asks for less motion"
+        : "";
       breatheStatus.style.opacity = breatheOn ? "1" : "0.6";
     }
 
@@ -2816,10 +3576,10 @@
     const bTitle = document.getElementById("pp-builder-title");
     if (bTitle) {
       if (activeComponent === "all") {
-        bTitle.textContent = "Pick your own color";
+        bTitle.textContent = "Custom palette";
       } else {
         const compDef = COMPONENT_DEFS.find((d) => d.key === activeComponent);
-        bTitle.textContent = `Pick your own color • ${compDef ? compDef.label : activeComponent}`;
+        bTitle.textContent = `Custom • ${compDef ? compDef.label : activeComponent}`;
       }
     }
 
@@ -2827,6 +3587,7 @@
     if (targetPal && targetPal.stops) {
       syncBuilderPickers(targetPal.stops);
     }
+    refreshBuilderTools();
   }
 
   function renderPaletteGrid() {
@@ -2837,7 +3598,7 @@
 
     const comps = getComponentsConfig();
     const targetPal = getActiveTargetPalette(activeComponent);
-    const activeName = targetPal ? targetPal.name : "Prism Classic";
+    const activeName = targetPal ? targetPal.name : DEFAULT_PALETTE_NAME;
     const favs = getFavorites();
     const all = getAllPalettes();
 
@@ -2866,8 +3627,8 @@
       const sName = document.createElement("span");
       sName.className = "pp-card-name";
       sName.textContent = seamlessOn
-        ? "● Seamless Mode: ON (Click for Per-Component Split Gradients)"
-        : "○ Seamless Mode: OFF — Each Component Has Own Gradient (Click for Seamless)";
+        ? "● Seamless: ON — one gradient everywhere"
+        : "○ Seamless: OFF — mix & match per panel";
       sRow.appendChild(sName);
       sCard.appendChild(sSwatch);
       sCard.appendChild(sRow);
@@ -2920,7 +3681,7 @@
       inheritRow.className = "pp-card-row";
       const inheritName = document.createElement("span");
       inheritName.className = "pp-card-name";
-      inheritName.textContent = "⇄ Same as All (Unified)";
+      inheritName.textContent = "⇄ Match All";
       inheritRow.appendChild(inheritName);
       inheritCard.appendChild(inheritSwatch);
       inheritCard.appendChild(inheritRow);
@@ -2947,8 +3708,8 @@
         const modeName = document.createElement("span");
         modeName.className = "pp-card-name";
         modeName.textContent = isPalMode
-          ? "🌈 Syntax Mode: Active 4-Color Palette Prism (Click for Semantic Blend)"
-          : "✦ Syntax Mode: Per-Token Semantic Gradients (Click for 4-Color Palette Prism)";
+          ? "🌈 Syntax: Palette Colors (click for Theme Blend)"
+          : "✦ Syntax: Theme Blend (click for Palette Colors)";
         modeRow.appendChild(modeName);
         modeCard.appendChild(modeSwatch);
         modeCard.appendChild(modeRow);
@@ -2966,8 +3727,8 @@
         "grid-column:1/-1;padding:22px;text-align:center;opacity:0.7;font-size:11.5px;";
       empty.textContent =
         activeCategory === "favs"
-          ? "No favorites yet — click ☆ on any palette card to pin it here!"
-          : "No custom palettes saved yet — sculpt one with the 4 glowing color orbs below!";
+          ? "No favorites yet — click ☆ on any palette to save it here."
+          : "No custom palettes yet — pick 4 colors below and hit + Save.";
       grid.appendChild(empty);
       return;
     }
@@ -3184,10 +3945,79 @@
     return svg;
   }
 
+  function createBuilderTools() {
+    const tools = document.createElement("div");
+    tools.className = "pp-builder-tools";
+    const add = (id, label, title, onClick) => {
+      const btn = document.createElement("button");
+      btn.id = id;
+      btn.className = "pp-mini-btn";
+      btn.textContent = label;
+      btn.title = title;
+      btn.addEventListener("click", () => onClick(btn));
+      tools.appendChild(btn);
+    };
+    const current = () => {
+      const { name, stops } = getActiveTargetPalette(activeComponent);
+      return { name, stops: stops.map(rgbToHex) };
+    };
+    add("pp-tool-copy", "Copy Code", "Copy a share code. Paste it into anyone's Studio.", (btn) => {
+      const { name, stops } = getActiveTargetPalette(activeComponent);
+      navigator.clipboard.writeText(encodeSharedPalette(name, stops)).then(
+        () => (btn.textContent = "Copied"),
+        () => (btn.textContent = "Copy failed")
+      );
+      setTimeout(() => (btn.textContent = "Copy Code"), 1400);
+    });
+    add("pp-tool-theme", "Save as Theme", "Turn these colors into a normal light + dark theme", () => {
+      sendToExtension({ type: "saveTheme", palette: current() });
+      closeStudio();
+    });
+    add("pp-tool-pin", "Pin to Project", "", () => {
+      const unpin = Boolean(resolveProjectPalette()) && !projectSession[themeMode()];
+      sendToExtension(unpin ? { type: "unpin" } : { type: "pin", palette: current() });
+    });
+    return tools;
+  }
+
+  function refreshBuilderTools() {
+    const pinned = Boolean(resolveProjectPalette());
+    const pinBtn = document.getElementById("pp-tool-pin");
+    if (pinBtn) {
+      const unpin = pinned && !projectSession[themeMode()];
+      pinBtn.textContent = unpin ? "Unpin Project" : "Pin to Project";
+      pinBtn.title = unpin
+        ? "Go back to your usual palette in this project"
+        : "Always use this palette in this project";
+    }
+    // These need the extension itself, not just the injected script
+    ["pp-tool-theme", "pp-tool-pin"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.style.display = bridgeLive ? "" : "none";
+    });
+    const tag = document.getElementById("pp-mode-tag");
+    if (tag) {
+      const paused = pausedTheme();
+      tag.textContent = paused ? "Paused" : pinned ? "Project" : themeMode() === "dark" ? "Dark" : "Light";
+      tag.title = paused
+        ? "This theme is meant to be seen without a color wash. Pick a palette to use one anyway."
+        : pinned
+        ? "This project has its own palette"
+        : `Light and dark themes each remember their own palette. You are editing ${themeMode()}.`;
+    }
+  }
+
+  function closeStudio() {
+    const pop = document.getElementById("prism-palette-popover");
+    if (!pop) return;
+    pop.remove();
+    flushLibrary();
+  }
+
   function togglePalettePopover() {
     const existing = document.getElementById("prism-palette-popover");
     if (existing) {
-      existing.remove();
+      closeStudio();
       return;
     }
     const wb = document.querySelector(".monaco-workbench");
@@ -3211,8 +4041,12 @@
     titleWrap.className = "pp-title";
     titleWrap.appendChild(createStudioIconSvg(18));
     const titleText = document.createElement("span");
-    titleText.textContent = "Gradient Studio";
+    titleText.textContent = "Studio";
     titleWrap.appendChild(titleText);
+    const modeTag = document.createElement("span");
+    modeTag.id = "pp-mode-tag";
+    modeTag.className = "pp-mode-tag";
+    titleWrap.appendChild(modeTag);
 
     const actions = document.createElement("div");
     actions.className = "pp-actions";
@@ -3221,7 +4055,7 @@
     breatheBtn.id = "pp-btn-breathe";
     breatheBtn.className = `pp-btn${isBreathingEnabled() ? " active" : ""}`;
     breatheBtn.textContent = "Breathe";
-    breatheBtn.title = "Toggle Breathing Aurora Engine (Alt+Shift+B)";
+    breatheBtn.title = "Animate gradients while you code (Alt+Shift+B)";
     breatheBtn.addEventListener("click", () => toggleBreathing());
 
     const rollBtn = document.createElement("button");
@@ -3230,7 +4064,7 @@
     const rollText = document.createElement("span");
     rollText.textContent = "Roll";
     rollBtn.appendChild(rollText);
-    rollBtn.title = "Roll random 4-color gradient (Alt+Shift+G)";
+    rollBtn.title = "Pick a random palette (Alt+Shift+G)";
     rollBtn.addEventListener("click", () => {
       const targetPal = getActiveTargetPalette(activeComponent);
       const next = rollRandomPalette(targetPal ? targetPal.name : "");
@@ -3246,7 +4080,7 @@
     nativeBtn.id = "pp-btn-mode";
     nativeBtn.className = "pp-btn";
     nativeBtn.textContent = "Mode";
-    nativeBtn.title = "Toggle Gradient On/Off or Cycle Prism Classic / Theme Native (Alt+Shift+0)";
+    nativeBtn.title = "Turn overlay on/off (Alt+Shift+0)";
     nativeBtn.addEventListener("click", () => {
       if (activeComponent !== "all") {
         toggleComponentEnabled(activeComponent);
@@ -3259,7 +4093,7 @@
     closeBtn.className = "pp-btn pp-btn-icon";
     closeBtn.textContent = "✕";
     closeBtn.title = "Close Studio (Esc)";
-    closeBtn.addEventListener("click", () => pop.remove());
+    closeBtn.addEventListener("click", closeStudio);
 
     actions.appendChild(breatheBtn);
     actions.appendChild(rollBtn);
@@ -3282,8 +4116,8 @@
     const slider = document.createElement("input");
     slider.id = "pp-intensity-slider";
     slider.type = "range";
-    slider.min = "40";
-    slider.max = "180";
+    slider.min = "20";
+    slider.max = "300";
     slider.step = "5";
     slider.className = "pp-slider";
     slider.value = String(Math.round(getIntensity() * 100));
@@ -3303,7 +4137,7 @@
     seamlessBtn.className = `pp-btn${isSeamlessEnabled() ? " active" : ""}`;
     seamlessBtn.textContent = isSeamlessEnabled() ? "Seamless: ON" : "Seamless: OFF";
     seamlessBtn.title =
-      "Toggle Seamless Full-Window Gradient vs Per-Component Individual Gradients with Terminal Separator Strip (Alt+Shift+S)";
+      "One shared backdrop or separate colors per panel (Alt+Shift+S)";
     seamlessBtn.addEventListener("click", () => toggleSeamlessMode());
 
     intRow.appendChild(intLabel);
@@ -3312,7 +4146,7 @@
     intRow.appendChild(seamlessBtn);
     intSec.appendChild(intRow);
 
-    // 2B. Breathing Aurora Multi-Mode Studio Drawer
+    // 2B. Breathing Animation Drawer
     const breatheDrawer = document.createElement("div");
     breatheDrawer.className = "pp-breathe-drawer";
 
@@ -3321,7 +4155,7 @@
 
     const bdTitle = document.createElement("span");
     bdTitle.className = "pp-breathe-title";
-    bdTitle.textContent = "Breathing Aurora";
+    bdTitle.textContent = "Breathing";
 
     const bdStatus = document.createElement("span");
     bdStatus.id = "pp-breathe-status";
@@ -3340,23 +4174,23 @@
     const modeDefs = [
       {
         key: "wave",
-        label: "Full Wave",
-        tip: "Rotate gradient angles & focal corners across Editor, Bars, Explorer, Chat & Terminal",
+        label: "Wave",
+        tip: "Gently drift gradient angles across the window",
       },
       {
         key: "pulse",
         label: "Pulse",
-        tip: "Inhale / exhale gradient intensity like a calm heartbeat",
+        tip: "Slowly fade brightness up and down",
       },
       {
         key: "shimmer",
         label: "Shimmer",
-        tip: "Smoothly rotate & flow the 4 color stops through each other",
+        tip: "Blend the 4 colors smoothly into each other",
       },
       {
         key: "morph",
         label: "Auto-Morph",
-        tip: "Slowly cross-fade RGB stops into new palettes automatically",
+        tip: "Slowly cross-fade into a new palette every few seconds",
       },
     ];
 
@@ -3424,11 +4258,11 @@
     allPill.id = "pp-comp-all";
     allPill.className = `pp-comp-pill${activeComponent === "all" ? " active" : ""}`;
     allPill.title =
-      "All Components\n• Click to select All\n• Click dot (or click All again) to toggle Seamless Full-Window Gradient vs Per-Component Individual Gradients";
+      "All Panels\n• Click to style everything together\n• Click the dot to toggle Seamless on/off";
     const allDot = document.createElement("span");
     allDot.id = "pp-comp-dot-all";
     allDot.className = `pp-comp-dot${isSeamlessEnabled() ? "" : " off"}`;
-    allDot.title = "Click to toggle Seamless Mode ON / OFF";
+    allDot.title = "Toggle Seamless Mode";
     allDot.addEventListener("click", (e) => {
       e.stopPropagation();
       toggleSeamlessMode();
@@ -3452,12 +4286,12 @@
       const pill = document.createElement("button");
       pill.id = `pp-comp-${def.key}`;
       pill.className = `pp-comp-pill${activeComponent === def.key ? " active" : ""}`;
-      pill.title = `${def.tip}\n• Click pill to customize ${def.label} gradient color\n• Click dot (or click selected pill again) to turn ${def.label} gradient ON / OFF`;
+      pill.title = `${def.tip}\n• Click to pick colors for ${def.label}\n• Click the dot to turn ${def.label} on/off`;
 
       const dot = document.createElement("span");
       dot.id = `pp-comp-dot-${def.key}`;
       dot.className = "pp-comp-dot";
-      dot.title = `Click to toggle ${def.label} gradient ON / OFF`;
+      dot.title = `Turn ${def.label} on/off`;
       dot.addEventListener("click", (e) => {
         e.stopPropagation();
         toggleComponentEnabled(def.key);
@@ -3490,9 +4324,10 @@
     const categories = [
       { id: "all", label: "All" },
       { id: "favs", label: "Favs" },
-      { id: "prism", label: "Prism" },
+      { id: "gradient", label: "Gradient" },
       { id: "pastel", label: "Pastel" },
       { id: "pure", label: "Pure" },
+      { id: "muted", label: "Muted" },
       { id: "custom", label: "Custom" },
     ];
     categories.forEach((cat) => {
@@ -3522,9 +4357,10 @@
     const bTitle = document.createElement("div");
     bTitle.id = "pp-builder-title";
     bTitle.className = "pp-builder-title";
-    bTitle.textContent = "Pick your own color";
+    bTitle.textContent = "Custom palette";
 
     bHead.appendChild(bTitle);
+    bHead.appendChild(createBuilderTools());
 
     const targetPal = getActiveTargetPalette(activeComponent);
     const initialStops =
@@ -3553,7 +4389,7 @@
       ci.addEventListener("input", () => {
         ci.title = `Pick Color ${i + 1} (${ci.value.toUpperCase()})`;
         const liveStops = colorInputs.map((inp) => hexToRgb(inp.value));
-        const customName = (nameInput.value || "").trim() || "Custom Live";
+        const customName = (nameInput.value || "").trim() || "Custom";
         const customPal = {
           name: customName,
           stops: liveStops,
@@ -3575,14 +4411,15 @@
     nameInput.id = "pp-custom-name-input";
     nameInput.type = "text";
     nameInput.className = "pp-text-input";
-    nameInput.placeholder = "Name or paste 4 #hex colors...";
+    nameInput.placeholder = "Name, share code or 4 #hex colors...";
     nameInput.addEventListener("input", () => {
-      const parsed = parseFourHexStops(nameInput.value);
+      const parsed = parseSharedPalette(nameInput.value);
       if (parsed) {
-        nameInput.value = "";
+        // Keep a shared palette's name in the box so "+ Save" stores it under that name
+        nameInput.value = parsed.name === "Custom Hex" ? "" : parsed.name;
         const hexPal = {
-          name: "Custom Hex",
-          stops: parsed,
+          name: parsed.name,
+          stops: parsed.stops,
           angles: { base: 135, bar: 90, side: 165, panel: 105 },
         };
         if (activeComponent !== "all") {
@@ -3634,7 +4471,8 @@
     if (!pop) return;
     const pill = document.getElementById("prism-randomizer-item");
     if (pop.contains(e.target) || (pill && pill.contains(e.target))) return;
-    pop.remove();
+    if (bridgeEl && bridgeEl.contains(e.target)) return; // our own message to the extension
+    closeStudio();
   });
 
   function mountStatusBarPill() {
@@ -3654,10 +4492,10 @@
     pill.style.cssText =
       "display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:999px;font-size:11.5px;line-height:18px;cursor:pointer;";
     pill.title =
-      "↻ Gradient Themes Randomizer\n" +
-      "• Left-Click (or Alt+Shift+G): Roll random gradient\n" +
-      "• Right-Click / Shift+Click (or Alt+Shift+0): Cycle Prism Classic / Theme Native (Off)\n" +
-      "• Cmd/Ctrl+Click: Toggle Auto-Randomize on Startup";
+      "Gradient Themes\n" +
+      "• Click (or Alt+Shift+G): Random palette\n" +
+      "• Right-Click / Shift+Click (or Alt+Shift+0): Toggle overlay on/off\n" +
+      "• Cmd/Ctrl+Click: Auto-randomize on startup";
 
     const icon = document.createElement("span");
     icon.style.cssText = "display:inline-flex;align-items:center;justify-content:center;";
@@ -3672,7 +4510,7 @@
     sbBreatheBtn.id = "prism-randomizer-breathe";
     sbBreatheBtn.className = isBreathingEnabled() ? "active" : "";
     sbBreatheBtn.textContent = "Breathe";
-    sbBreatheBtn.title = "Toggle Breathing Aurora Animation (Alt+Shift+B)";
+    sbBreatheBtn.title = "Animate colors gently (Alt+Shift+B)";
     sbBreatheBtn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -3681,7 +4519,7 @@
 
     const studioBtn = document.createElement("span");
     studioBtn.id = "prism-randomizer-chevron";
-    studioBtn.title = "Open Gradient Studio & Color Picker (Alt+Shift+P)";
+    studioBtn.title = "Open Gradient Studio (Alt+Shift+P)";
     studioBtn.appendChild(createStudioIconSvg(14));
     const studioBtnText = document.createElement("span");
     studioBtnText.textContent = "Studio ▴";
@@ -3710,7 +4548,7 @@
         localStorage.setItem(STORAGE_KEY_AUTO, String(nextAuto));
         const saved = getSavedPalette();
         updateStatusBarPill(
-          saved ? saved.name : "Prism Classic",
+          saved ? saved.name : DEFAULT_PALETTE_NAME,
           saved ? saved.stops : null,
           saved && saved.isNativeOff
         );
@@ -3734,29 +4572,15 @@
     rightItems.insertBefore(item, rightItems.firstChild);
 
     // Restore saved or auto-roll on startup
+    projectCode = readJson(STORAGE_KEY_PROJECTS, {})[workspaceId()] || "";
     const autoOn = localStorage.getItem(STORAGE_KEY_AUTO) === "true";
-    if (autoOn) {
-      const next = rollRandomPalette("");
-      applyPaletteToWorkbench(next);
+    if (autoOn && !pausedTheme() && !resolveProjectPalette()) {
+      applyPaletteToWorkbench(rollRandomPalette(""));
     } else {
-      const saved = getSavedPalette();
-      if (saved) {
-        applyPaletteToWorkbench(saved);
-      } else {
-        applyPaletteToWorkbench(null);
-      }
+      applyPaletteToWorkbench(getSavedPalette(), { isRefresh: true });
     }
     startOrStopBreathingAurora();
     return true;
-  }
-
-  function getSavedPalette() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_STATE);
-      return raw ? JSON.parse(raw) : null;
-    } catch (_) {
-      return null;
-    }
   }
 
   // Universal DOM Selection Gradient Overlay (AI Chat, Markdown, Hover Popups, Settings, etc.)
@@ -3790,6 +4614,68 @@
     });
   }
 
+  function coalesceDomSelectionRects(rawRects, clip) {
+    const clipped = [];
+    for (let i = 0; i < rawRects.length; i++) {
+      let left = rawRects[i].left;
+      let top = rawRects[i].top;
+      let right = rawRects[i].right;
+      let bottom = rawRects[i].bottom;
+      if (clip) {
+        if (left < clip.left) left = clip.left;
+        if (top < clip.top) top = clip.top;
+        if (right > clip.right) right = clip.right;
+        if (bottom > clip.bottom) bottom = clip.bottom;
+      }
+      if (right - left > 1 && bottom - top > 2) {
+        clipped.push({ left, top, right, bottom });
+      }
+    }
+    if (clipped.length <= 1) return clipped;
+
+    // Partition into visual line bands with strict total-order sorts so nested inline tags
+    // (<code>, <strong>, links) coalesce into one seamless bar per line without alpha hotspots.
+    clipped.sort((a, b) => a.top - b.top);
+    const bands = [];
+    let currentBand = null;
+    for (let i = 0; i < clipped.length; i++) {
+      const r = clipped[i];
+      if (
+        !currentBand ||
+        Math.abs(r.top - currentBand.top) > 4 ||
+        Math.abs(r.bottom - currentBand.bottom) > 5
+      ) {
+        currentBand = { top: r.top, bottom: r.bottom, items: [r] };
+        bands.push(currentBand);
+      } else {
+        currentBand.items.push(r);
+      }
+    }
+
+    const merged = [];
+    for (let b = 0; b < bands.length; b++) {
+      const items = bands[b].items;
+      items.sort((a, c) => a.left - c.left);
+      for (let i = 0; i < items.length; i++) {
+        const cur = items[i];
+        const prev = merged.length > 0 ? merged[merged.length - 1] : null;
+        if (
+          prev &&
+          Math.abs(prev.top - cur.top) <= 4 &&
+          Math.abs(prev.bottom - cur.bottom) <= 5 &&
+          cur.left <= prev.right + 2
+        ) {
+          if (cur.right > prev.right) prev.right = cur.right;
+          if (cur.top < prev.top) prev.top = cur.top;
+          if (cur.bottom > prev.bottom) prev.bottom = cur.bottom;
+        } else {
+          merged.push({ left: cur.left, top: cur.top, right: cur.right, bottom: cur.bottom });
+        }
+      }
+    }
+    return merged;
+  }
+
   function renderDomSelectionGradient() {
     const sel = window.getSelection ? window.getSelection() : null;
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
@@ -3820,19 +4706,46 @@
     const wb = document.querySelector(".monaco-workbench");
     if (!layer || !wb) return;
 
-    const rects = [];
+    let clip = null;
+    let node = anchorEl;
+    while (node && node !== wb) {
+      if (
+        node.matches &&
+        node.matches(".monaco-scrollable-element, .monaco-hover, .quick-input-widget, .context-view, .part") &&
+        typeof node.getBoundingClientRect === "function"
+      ) {
+        const cr = node.getBoundingClientRect();
+        if (cr.width > 0 && cr.height > 0) {
+          clip = clip
+            ? {
+                left: Math.max(clip.left, cr.left),
+                top: Math.max(clip.top, cr.top),
+                right: Math.min(clip.right, cr.right),
+                bottom: Math.min(clip.bottom, cr.bottom),
+              }
+            : { left: cr.left, top: cr.top, right: cr.right, bottom: cr.bottom };
+        }
+        if (node.matches(".monaco-hover, .quick-input-widget, .context-view")) {
+          break;
+        }
+      }
+      node = node.parentElement;
+    }
+
+    const rawRects = [];
     for (let i = 0; i < sel.rangeCount; i++) {
       const range = sel.getRangeAt(i);
       const clientRects = range.getClientRects();
       for (let j = 0; j < clientRects.length; j++) {
         const r = clientRects[j];
         if (r.width > 1 && r.height > 2) {
-          rects.push(r);
+          rawRects.push(r);
         }
       }
     }
 
-    if (rects.length === 0 || rects.length > 250) {
+    const rects = coalesceDomSelectionRects(rawRects, clip);
+    if (rects.length === 0 || rects.length > 600) {
       clearDomSelectionOverlay();
       return;
     }
@@ -3846,8 +4759,8 @@
       div.className = "prism-dom-sel-rect";
       div.style.left = `${r.left}px`;
       div.style.top = `${r.top}px`;
-      div.style.width = `${r.width}px`;
-      div.style.height = `${r.height}px`;
+      div.style.width = `${r.right - r.left}px`;
+      div.style.height = `${r.bottom - r.top}px`;
       frag.appendChild(div);
     }
     layer.appendChild(frag);
@@ -3871,27 +4784,22 @@
     capture: true,
     passive: true,
   });
-  window.addEventListener(
-    "mousedown",
-    () => {
-      cachedBreathingTargetsTs = 0;
-    },
-    { capture: true, passive: true }
-  );
-  window.addEventListener(
-    "mouseup",
-    () => {
-      cachedBreathingTargetsTs = 0;
-    },
-    { capture: true, passive: true }
-  );
-  window.addEventListener(
-    "keydown",
-    () => {
-      cachedBreathingTargetsTs = 0;
-    },
-    { capture: true, passive: true }
-  );
+  const invalidateBreathingTargets = () => {
+    cachedPartTargetsTs = 0;
+    cachedChromeTargetsTs = 0;
+  };
+  window.addEventListener("mousedown", invalidateBreathingTargets, {
+    capture: true,
+    passive: true,
+  });
+  window.addEventListener("mouseup", invalidateBreathingTargets, {
+    capture: true,
+    passive: true,
+  });
+  window.addEventListener("keydown", invalidateBreathingTargets, {
+    capture: true,
+    passive: true,
+  });
 
   // Pause Breathing Aurora in unfocused / background VS Code windows so only the active
   // window animates (0% background CPU and 0 MB/hr Oilpan CSSValue heap growth).
@@ -4000,14 +4908,215 @@
     true
   );
 
-  // Global keyboard shortcuts & terminal IME keyCode 229 guard:
-  //   Alt + Shift + G -> Roll new random gradient
-  //   Alt + Shift + Z -> Undo / Previous rolled gradient
-  //   Alt + Shift + R -> Rotate 4 color stops around corners
-  //   Alt + Shift + 0 -> Cycle Prism Classic / Theme Native (Off)
-  //   Alt + Shift + P -> Toggle Gradient Studio Popover
-  //   Alt + Shift + B -> Toggle 🌊 Breathing Aurora animation
-  //   Alt + Shift + Up / Down -> Increase / decrease Gradient Intensity (±15%)
+  const STUDIO_ACTIONS = {
+    roll: () => {
+      const saved = getSavedPalette();
+      applyPaletteToWorkbench(rollRandomPalette(saved ? saved.name : ""));
+    },
+    previous: undoPreviousRoll,
+    rotate: () => rotateActiveStops(false),
+    toggleOverlay: toggleResetOrNative,
+    openStudio: togglePalettePopover,
+    breathe: toggleBreathing,
+    seamless: toggleSeamlessMode,
+    syntaxMode: toggleSyntaxMode,
+    strengthUp: () => setIntensity(getIntensity() + 0.15),
+    strengthDown: () => setIntensity(getIntensity() - 0.15),
+  };
+  const FALLBACK_KEYS = {
+    KeyG: "roll",
+    KeyZ: "previous",
+    KeyR: "rotate",
+    Digit0: "toggleOverlay",
+    KeyP: "openStudio",
+    KeyB: "breathe",
+    KeyS: "seamless",
+    KeyC: "syntaxMode",
+    ArrowUp: "strengthUp",
+    ArrowDown: "strengthDown",
+  };
+
+  // ==========================================================================
+  // Link to the extension
+  //
+  // This script runs in the window, the extension in another process. The extension talks to us
+  // through the label of a hidden status bar item. We answer by clicking that item, which makes the
+  // extension open an (invisible) input box for us to put a message in.
+  // ==========================================================================
+
+  const BRIDGE_PREFIX = "gradient-bridge:";
+  let bridgeLive = false;
+  let bridgeEl = null;
+  let bridgeObserver = null;
+  let bridgeSession = "";
+  let bridgeLastAction = 0;
+  let outbox = [];
+  let sending = false;
+
+  function workspaceId() {
+    try {
+      const { workspace } = window.vscode.context.configuration();
+      return (workspace && workspace.id) || "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function connectBridge() {
+    if (bridgeEl && bridgeEl.isConnected) return;
+    bridgeEl = document.querySelector(`.statusbar-item[aria-label^="${BRIDGE_PREFIX}"]`);
+    if (!bridgeEl) {
+      bridgeLive = false;
+      return;
+    }
+    if (bridgeObserver) bridgeObserver.disconnect();
+    bridgeObserver = new MutationObserver(readBridge);
+    bridgeObserver.observe(bridgeEl, { attributes: true, attributeFilter: ["aria-label"] });
+    readBridge();
+  }
+
+  function clickBridge() {
+    const label = bridgeEl && bridgeEl.querySelector("a");
+    if (label) label.click();
+  }
+
+  function readBridge() {
+    const label = bridgeEl.getAttribute("aria-label") || "";
+    if (!label.startsWith(BRIDGE_PREFIX)) return;
+    let data;
+    try {
+      data = JSON.parse(label.slice(BRIDGE_PREFIX.length));
+    } catch (_) {
+      return;
+    }
+    const actions = data.actions || [];
+    if (data.session !== bridgeSession) {
+      // Commands from before we connected have already been handled, or are stale
+      bridgeSession = data.session;
+      bridgeLastAction = actions.length ? actions[actions.length - 1][0] : 0;
+      if (!data.live) clickBridge();
+    }
+    bridgeLive = Boolean(data.live);
+    if (!bridgeLive) return;
+    receiveProject(data.project || "");
+    receiveLibrary(data.library);
+    actions.forEach(([id, name]) => {
+      if (id <= bridgeLastAction) return;
+      bridgeLastAction = id;
+      if (STUDIO_ACTIONS[name]) STUDIO_ACTIONS[name]();
+    });
+    refreshBuilderTools();
+  }
+
+  function sendToExtension(message) {
+    if (!bridgeLive) return;
+    outbox.push(message);
+    if (sending) return;
+    sending = true;
+    const wb = getWorkbench();
+    const focused = document.activeElement;
+    const startedAt = Date.now();
+    wb.classList.add("prism-bridge-busy");
+    clickBridge();
+    const finish = () => {
+      sending = false;
+      wb.classList.remove("prism-bridge-busy");
+      if (outbox.length) sendToExtension(outbox.pop());
+    };
+    const timer = setInterval(() => {
+      const input = document.querySelector(`.quick-input-widget input[placeholder="${BRIDGE_PREFIX}"]`);
+      if (input) {
+        clearInterval(timer);
+        input.value = JSON.stringify(outbox);
+        outbox = [];
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        if (focused && focused.isConnected) focused.focus();
+        setTimeout(finish, 250);
+      } else if (Date.now() - startedAt > 3000) {
+        clearInterval(timer);
+        outbox = [];
+        finish();
+      }
+    }, 8);
+  }
+
+  function receiveProject(code) {
+    if (code === projectCode) return;
+    projectCode = code;
+    projectSession = {};
+    const id = workspaceId();
+    if (id) {
+      // Remembered so the right colors show immediately next time, before extensions start
+      const known = Object.entries(readJson(STORAGE_KEY_PROJECTS, {})).filter(([k]) => k !== id);
+      if (code) known.push([id, code]);
+      writeJson(STORAGE_KEY_PROJECTS, Object.fromEntries(known.slice(-100)));
+    }
+    applyPaletteToWorkbench(getSavedPalette(), { isRefresh: true });
+  }
+
+  // Favorites and custom palettes, which the extension stores so Settings Sync can carry them
+  let libraryDirty = false;
+
+  function readLibrary() {
+    return {
+      stamp: Number(localStorage.getItem(STORAGE_KEY_LIBRARY_STAMP)) || 0,
+      favorites: getFavorites(),
+      customs: getCustomPalettes(),
+      removed: getRemovedPalettes(),
+    };
+  }
+
+  function writeLibrary({ stamp, favorites, customs, removed }) {
+    writeJson(STORAGE_KEY_FAVS, favorites);
+    writeJson(STORAGE_KEY_CUSTOM, customs);
+    writeJson(STORAGE_KEY_REMOVED, removed);
+    writeJson(STORAGE_KEY_LIBRARY_STAMP, stamp);
+  }
+
+  function markLibraryChanged() {
+    writeJson(STORAGE_KEY_LIBRARY_STAMP, Date.now());
+    libraryDirty = true;
+    // Outside the Studio there is no closing moment to wait for
+    if (!isPopoverOpen()) flushLibrary();
+  }
+
+  function flushLibrary() {
+    if (!libraryDirty || !bridgeLive) return;
+    libraryDirty = false;
+    sendToExtension({ type: "library", library: readLibrary() });
+  }
+
+  function receiveLibrary(remote) {
+    if (!remote) return; // sync is turned off
+    const local = readLibrary();
+    const hasLocal = local.favorites.length + local.customs.length + local.removed.length > 0;
+    if (!local.stamp && hasLocal) {
+      // First connection on a machine that already has palettes: keep both sets
+      const names = new Set(local.customs.map((p) => p.name));
+      const union = (a, b) => [...new Set([...a, ...(b || [])])];
+      writeLibrary({
+        stamp: Date.now(),
+        favorites: union(local.favorites, remote.favorites),
+        customs: [...local.customs, ...(remote.customs || []).filter((p) => !names.has(p.name))],
+        removed: union(local.removed, remote.removed),
+      });
+      libraryDirty = true;
+    } else if ((remote.stamp || 0) > local.stamp) {
+      writeLibrary({
+        stamp: remote.stamp,
+        favorites: remote.favorites || [],
+        customs: remote.customs || [],
+        removed: remote.removed || [],
+      });
+    } else {
+      if (local.stamp > (remote.stamp || 0)) libraryDirty = true;
+      return;
+    }
+    renderPaletteGrid();
+  }
+
+  // Terminal IME keyCode 229 guard, Escape to close the Studio, and shortcuts for when the
+  // extension is not connected
   window.addEventListener(
     "keydown",
     (e) => {
@@ -4040,49 +5149,52 @@
         }
       }
       if (e.key === "Escape") {
-        const pop = document.getElementById("prism-palette-popover");
-        if (pop) {
-          pop.remove();
-        }
+        closeStudio();
         return;
       }
-      if (!e.altKey || !e.shiftKey) return;
-      if (e.code === "KeyG" || e.key === "G" || e.key === "g") {
+      // VS Code's own (rebindable) keybindings take over once the extension is connected
+      if (bridgeLive || !e.altKey || !e.shiftKey) return;
+      const action = FALLBACK_KEYS[e.code];
+      if (action) {
         e.preventDefault();
-        const saved = getSavedPalette();
-        const next = rollRandomPalette(saved ? saved.name : "");
-        applyPaletteToWorkbench(next);
-      } else if (e.code === "KeyZ" || e.key === "Z" || e.key === "z") {
-        e.preventDefault();
-        undoPreviousRoll();
-      } else if (e.code === "KeyR" || e.key === "R" || e.key === "r") {
-        e.preventDefault();
-        rotateActiveStops(false);
-      } else if (e.code === "Digit0" || e.key === ")" || e.key === "0") {
-        e.preventDefault();
-        toggleResetOrNative();
-      } else if (e.code === "KeyP" || e.key === "P" || e.key === "p") {
-        e.preventDefault();
-        togglePalettePopover();
-      } else if (e.code === "KeyB" || e.key === "B" || e.key === "b") {
-        e.preventDefault();
-        toggleBreathing();
-      } else if (e.code === "KeyS" || e.key === "S" || e.key === "s") {
-        e.preventDefault();
-        toggleSeamlessMode();
-      } else if (e.code === "KeyC" || e.key === "C" || e.key === "c") {
-        e.preventDefault();
-        toggleSyntaxMode();
-      } else if (e.code === "ArrowUp" || e.key === "ArrowUp") {
-        e.preventDefault();
-        setIntensity(getIntensity() + 0.15);
-      } else if (e.code === "ArrowDown" || e.key === "ArrowDown") {
-        e.preventDefault();
-        setIntensity(getIntensity() - 0.15);
+        STUDIO_ACTIONS[action]();
       }
     },
     true
   );
+
+  window.addEventListener(
+    "focusin",
+    (e) => {
+      if (e && e.target && e.target.closest && e.target.closest(".xterm")) {
+        const wb = document.querySelector(".monaco-workbench");
+        if (wb) syncDarkXtermTerminals(wb);
+      }
+    },
+    true
+  );
+
+  // Repaint when the theme switches between light and dark, or to one with its own rules
+  let watchedWorkbench = null;
+  let lastThemeSignature = "";
+
+  function themeSignature(wb) {
+    return [themeMode(wb), activeGradientTheme(wb), isMotionReduced(wb)].join("|");
+  }
+
+  function watchTheme(wb) {
+    if (watchedWorkbench === wb) return;
+    watchedWorkbench = wb;
+    lastThemeSignature = themeSignature(wb);
+    new MutationObserver(() => {
+      const signature = themeSignature(wb);
+      if (signature === lastThemeSignature) return;
+      lastThemeSignature = signature;
+      cachedComponentsConfig = null;
+      applyPaletteToWorkbench(getSavedPalette(), { isRefresh: true });
+      startOrStopBreathingAurora();
+    }).observe(wb, { attributes: true, attributeFilter: ["class"] });
+  }
 
   // Self-healing mount & palette keeper:
   // Fast poll during initial workbench boot, then lightweight 1.5s heartbeat
@@ -4091,21 +5203,25 @@
     const existing = document.getElementById("prism-randomizer-item");
     if (!existing || !existing.isConnected) {
       mountStatusBarPill();
+      connectBridge();
       return;
     }
     const wb = document.querySelector(".monaco-workbench");
     if (!wb) return;
+    watchTheme(wb);
+    connectBridge();
     syncSeamlessClass(wb);
     syncSyntaxModeClass(wb);
+    syncDarkXtermTerminals(wb);
     const saved = getSavedPalette();
     if (saved) {
       if (saved.isNativeOff && wb.style.getPropertyValue("--g-base") !== "none") {
-        applyPaletteToWorkbench(saved, { skipHistory: true });
+        applyPaletteToWorkbench(saved, { isRefresh: true });
       } else if (!saved.isNativeOff && saved.stops && !wb.style.getPropertyValue("--g-base")) {
-        applyPaletteToWorkbench(saved, { skipHistory: true });
+        applyPaletteToWorkbench(saved, { isRefresh: true });
       }
     } else if (!wb.style.getPropertyValue("--g-editor-mesh")) {
-      applyPaletteToWorkbench(null, { skipHistory: true });
+      applyPaletteToWorkbench(null, { isRefresh: true });
     }
     if (!wb.classList.contains("prism-no-syntax")) {
       ensureSyntaxStyleSheet(wb, false);

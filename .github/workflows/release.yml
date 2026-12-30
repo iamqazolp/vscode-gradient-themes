@@ -26,7 +26,16 @@ jobs:
         run: |
           node --check extension.js
           node --check js/gradient-randomizer.js
-          python3 -m py_compile build_themes.py add_color.py
+          node --check uninstall.js
+          python3 -m py_compile build_themes.py add_color.py install.py
+
+      - name: Check that the built themes are up to date
+        run: |
+          npm run build
+          git diff --exit-code -- themes package.json theme_preview.html
+
+      - name: Test
+        run: npm test
 
       - name: Package .vsix
         run: npm run package

@@ -14,13 +14,16 @@ Designed for effortless, eye-friendly code reviewing:
    - Prevents scrolling code lines from bleeding through Sticky Scroll headers.
 """
 
+import argparse
+import html
 import json
 import os
-import time
+import subprocess
 from pathlib import Path
 
 REPO_DIR = Path(__file__).resolve().parent
 PACKAGE_JSON_PATH = REPO_DIR / "package.json"
+PREVIEW_HTML = REPO_DIR / "theme_preview.html"
 CUSTOM_THEMES_JSON = REPO_DIR / "palettes" / "custom_themes.json"
 VSCODE_EXT_JSON = Path(os.path.expanduser("~/.vscode/extensions/extensions.json"))
 VSCODE_SETTINGS_JSON = Path(os.path.expanduser("~/Library/Application Support/Code/User/settings.json"))
@@ -35,532 +38,32 @@ EXT_VERSION = get_extension_version()
 EXT_DIR = Path(os.path.expanduser(f"~/.vscode/extensions/iamqazolp.vscode-gradient-themes-{EXT_VERSION}"))
 
 
-def hex_to_rgb(h: str) -> tuple[int, int, int]:
-    h = h.lstrip("#")[:6]
-    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+def render_themes(items: list[dict]) -> list[dict]:
+    """Turn palettes into complete VS Code themes using lib/theme-factory.js.
 
-
-def rgb_to_hex(r: float, g: float, b: float, alpha: str = "") -> str:
-    ri = max(0, min(255, round(r)))
-    gi = max(0, min(255, round(g)))
-    bi = max(0, min(255, round(b)))
-    return f"#{ri:02X}{gi:02X}{bi:02X}{alpha}"
-
-
-def lerp_hex(c1: str, c2: str, t: float, alpha: str = "") -> str:
-    """Linearly interpolate between two hex colors (0.0 <= t <= 1.0)."""
-    r1, g1, b1 = hex_to_rgb(c1)
-    r2, g2, b2 = hex_to_rgb(c2)
-    return rgb_to_hex(
-        r1 + (r2 - r1) * t,
-        g1 + (g2 - g1) * t,
-        b1 + (b2 - b1) * t,
-        alpha=alpha,
+    The extension uses the same module for "Save Palette as Theme", so it lives in JavaScript.
+    """
+    payload = [
+        {
+            "label": item["label"],
+            "type": item["type"],
+            "palette": item.get("palette"),
+            "stops": item.get("stops"),
+            "overrides": item.get("overrides"),
+        }
+        for item in items
+    ]
+    result = subprocess.run(
+        ["node", str(REPO_DIR / "lib" / "theme-factory.js")],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
     )
-
-
-def multi_stop_lerp(stops: list[str], t: float, alpha: str = "") -> str:
-    """Sample a smooth multi-stop color gradient at position t in [0.0, 1.0]."""
-    if t <= 0:
-        return lerp_hex(stops[0], stops[0], 0, alpha)
-    if t >= 1:
-        return lerp_hex(stops[-1], stops[-1], 0, alpha)
-    scaled = t * (len(stops) - 1)
-    idx = int(scaled)
-    frac = scaled - idx
-    return lerp_hex(stops[idx], stops[min(idx + 1, len(stops) - 1)], frac, alpha)
-
-
-def make_ombre_theme(name: str, ui_type: str, p: dict) -> dict:
-    """
-    Create a whisper-soft, high-contrast glacial gradient theme optimized for code review.
-    """
-    stops = p["gradient_stops"]
-
-    # 8-Step Glacial Progression from Perimeter Frost (t=0.0) to Crisp Snow/Slate Editor (t=1.0)
-    c_step0 = multi_stop_lerp(stops, 0.00, "E6")  # Activity Bar & Title Bar
-    c_step1 = multi_stop_lerp(stops, 0.22, "E6")  # Sidebar & Tab Strip
-    c_step2 = multi_stop_lerp(stops, 0.42, "EE")  # Sidebar Header & Breadcrumbs
-    c_step3_opaque = multi_stop_lerp(stops, 0.60) # Sticky Scroll (Opaque so text never bleeds through!)
-    c_step3 = multi_stop_lerp(stops, 0.60, "EE")  # Editor Gutter
-    c_step4 = multi_stop_lerp(stops, 0.85)        # Main Editor Canvas (Crisp Snow / Deep Polar Slate)
-    c_step5 = multi_stop_lerp(stops, 0.72, "E6")  # Minimap & Bottom Terminal Panel
-    c_step6 = multi_stop_lerp(stops, 0.95)        # Elevated Widgets & Popups
-    c_step7 = multi_stop_lerp(stops, 0.15, "E6")  # Status Bar
-
-    indent_guide = lerp_hex(p["fg_dim"], c_step4, 0.72)
-    indent_guide_active = lerp_hex(p["fg_muted"], c_step4, 0.40)
-    list_active_sel = lerp_hex(c_step1, p["blue_accent"], 0.16)
-    list_inactive_sel = lerp_hex(c_step1, p["blue_accent"], 0.10)
-    list_hover_bg = "#F5F7FA" if p.get("pure_white_canvas") else lerp_hex(c_step1, c_step4, 0.45)
-    sticky_hover_bg = "#F5F7FA" if p.get("pure_white_canvas") else lerp_hex(c_step3_opaque, c_step1, 0.35)
-    line_highlight_bg = "#F0F4F266" if p.get("pure_white_canvas") else lerp_hex(c_step4, c_step1, 0.35, "66")
-
-    if p.get("pure_white_canvas"):
-        c_step0 = "#FFFFFFE6"
-        c_step1 = "#FFFFFFE6"
-        c_step2 = "#FFFFFFEE"
-        c_step3_opaque = "#FFFFFF"
-        c_step3 = "#FFFFFFEE"
-        c_step4 = "#FFFFFF"
-        c_step5 = "#FFFFFFE6"
-        c_step6 = "#FFFFFF"
-        c_step7 = "#FFFFFFE6"
-
-    return {
-        "name": name,
-        "type": ui_type,
-        "semanticHighlighting": True,
-        "colors": {
-            # Base & Window
-            "focusBorder": "#00000000",
-            "contrastBorder": "#00000000",
-            "foreground": p["fg"],
-            "descriptionForeground": p["fg_muted"],
-            "errorForeground": "#C93B3B" if ui_type == "light" else "#F87171",
-            "widget.shadow": "#00000000",
-            "selection.background": p["selection"],
-            "icon.foreground": p["fg_muted"],
-            "sash.hoverBorder": p["blue_star"],
-
-            # VSCode 2026 Modern UI / Floating Panels tokens
-            "surface.background": c_step1,
-            "surface.border": "#00000000",
-            "modernUI.shellBackground": c_step0,
-            "modernPanel.border": "#00000000",
-            "modernActivityBar.border": "#00000000",
-            "modernEditorTab.activeBackground": c_step4,
-            "modernEditorTab.inactiveBackground": c_step1,
-            "modernTab.activeBackground": c_step4,
-            "chat.list.background": c_step1,
-
-            # Title Bar & Activity Bar
-            "titleBar.activeBackground": c_step0,
-            "titleBar.activeForeground": p["fg"],
-            "titleBar.inactiveBackground": c_step0,
-            "titleBar.inactiveForeground": p["fg_dim"],
-            "titleBar.border": "#00000000",
-            "commandCenter.background": c_step2,
-            "commandCenter.activeBackground": c_step4,
-            "commandCenter.foreground": p["fg"],
-            "commandCenter.activeForeground": p["fg"],
-            "commandCenter.border": "#00000000",
-
-            "activityBar.background": c_step0,
-            "activityBar.foreground": p["fg"],
-            "activityBar.inactiveForeground": p["fg_dim"],
-            "activityBar.border": "#00000000",
-            "activityBarBadge.background": p["blue_accent"],
-            "activityBarBadge.foreground": p["badge_fg"],
-            "activityBar.activeBorder": p["blue_accent"],
-            "activityBar.activeBackground": c_step1,
-
-            # Side Bar
-            "sideBar.background": c_step1,
-            "sideBar.foreground": p["fg"],
-            "sideBar.border": "#00000000",
-            "sideBarTitle.foreground": p["fg"],
-            "sideBarSectionHeader.background": c_step2,
-            "sideBarSectionHeader.foreground": p["fg_muted"],
-            "sideBarSectionHeader.border": "#00000000",
-
-            # Lists & Trees
-            "list.activeSelectionBackground": list_active_sel,
-            "list.activeSelectionForeground": p["fg"],
-            "list.activeSelectionIconForeground": p["blue_accent"],
-            "list.inactiveSelectionBackground": list_inactive_sel,
-            "list.inactiveSelectionForeground": p["fg"],
-            "list.hoverBackground": list_hover_bg,
-            "list.hoverForeground": p["fg"],
-            "list.focusBackground": c_step2,
-            "list.highlightForeground": p["blue_accent"],
-            "tree.indentGuidesStroke": indent_guide,
-
-            # Editor Group & Tabs
-            "editorGroup.border": "#00000000",
-            "editorGroupHeader.tabsBackground": c_step1,
-            "editorGroupHeader.tabsBorder": "#00000000",
-            "tab.activeBackground": c_step4,
-            "tab.activeForeground": p["fg"],
-            "tab.activeBorderTop": p["blue_accent"],
-            "tab.activeBorder": "#00000000",
-            "tab.inactiveBackground": c_step1,
-            "tab.inactiveForeground": p["fg_muted"],
-            "tab.hoverBackground": c_step2,
-            "tab.hoverForeground": p["fg"],
-            "tab.border": "#00000000",
-            "tab.unfocusedActiveBorderTop": "#00000000",
-
-            # Breadcrumbs
-            "breadcrumb.background": c_step2,
-            "breadcrumb.foreground": p["fg_muted"],
-            "breadcrumb.focusForeground": p["fg"],
-            "breadcrumb.activeSelectionForeground": p["fg"],
-
-            # Sticky Scroll & Gutter (Opaque Sticky Scroll so code underneath never overlaps!)
-            "editorStickyScroll.background": c_step3_opaque,
-            "editorStickyScrollHover.background": sticky_hover_bg,
-            "editorStickyScroll.border": "#00000000",
-            "editorGutter.background": c_step3,
-            "editorGutter.modifiedBackground": "#2563EB" if ui_type == "light" else "#60A5FA",
-            "editorGutter.addedBackground": "#16A34A" if ui_type == "light" else "#4ADE80",
-            "editorGutter.deletedBackground": "#DC2626" if ui_type == "light" else "#F87171",
-
-            # Main Editor Canvas (Crisp, calm, high-contrast surface for code reviewing)
-            "editor.background": c_step4,
-            "editor.foreground": p["fg"],
-            "editorLineNumber.foreground": p["line_num"],
-            "editorLineNumber.activeForeground": p["fg"],
-            "editorCursor.foreground": p["blue_accent"],
-            "editorCursor.background": c_step4,
-            "editor.selectionBackground": p["selection"],
-            "editor.inactiveSelectionBackground": p["selection_inactive"],
-            "editor.selectionHighlightBackground": p["selection_highlight"],
-            "editor.wordHighlightBackground": p["word_highlight"],
-            "editor.wordHighlightStrongBackground": p["word_highlight_strong"],
-            "editor.findMatchBackground": p["find_match"],
-            "editor.findMatchHighlightBackground": p["find_match_highlight"],
-            "editor.findMatchBorder": p["blue_accent"],
-            "editor.lineHighlightBackground": line_highlight_bg,
-            "editor.lineHighlightBorder": "#00000000",
-            "editorWhitespace.foreground": indent_guide,
-            "editorRuler.foreground": indent_guide,
-            "editorBracketMatch.background": p["selection_highlight"],
-            "editorBracketMatch.border": p["blue_accent"],
-
-            # Subtle, Uniform Frost Indent Guides (No rainbow clutter!)
-            "editorIndentGuide.background1": indent_guide,
-            "editorIndentGuide.background2": indent_guide,
-            "editorIndentGuide.background3": indent_guide,
-            "editorIndentGuide.background4": indent_guide,
-            "editorIndentGuide.background5": indent_guide,
-            "editorIndentGuide.background6": indent_guide,
-            "editorIndentGuide.activeBackground1": indent_guide_active,
-            "editorIndentGuide.activeBackground2": indent_guide_active,
-            "editorIndentGuide.activeBackground3": indent_guide_active,
-            "editorIndentGuide.activeBackground4": indent_guide_active,
-            "editorIndentGuide.activeBackground5": indent_guide_active,
-            "editorIndentGuide.activeBackground6": indent_guide_active,
-
-            # Calm Tonal Bracket Pair Colorization (Muted slate tones instead of 6-color rainbow)
-            "editorBracketHighlight.foreground1": p["fg_muted"],
-            "editorBracketHighlight.foreground2": p["blue_star"],
-            "editorBracketHighlight.foreground3": p["teal_blend"],
-            "editorBracketHighlight.foreground4": p["fg_muted"],
-            "editorBracketHighlight.foreground5": p["blue_star"],
-            "editorBracketHighlight.foreground6": p["teal_blend"],
-            "editorBracketHighlight.unexpectedBracket.foreground": "#DC2626" if ui_type == "light" else "#F87171",
-
-            # Minimap & Bottom Terminal Panel
-            "minimap.background": c_step5,
-            "minimap.selectionHighlight": p["selection"],
-            "minimap.findMatchHighlight": p["find_match"],
-            "editorOverviewRuler.border": "#00000000",
-            "editorOverviewRuler.background": c_step5,
-
-            "panel.background": c_step5,
-            "panel.border": "#00000000",
-            "panelSectionHeader.background": c_step4,
-            "panelTitle.activeBorder": p["blue_accent"],
-            "panelTitle.activeForeground": p["fg"],
-            "panelTitle.inactiveForeground": p["fg_muted"],
-
-            # Gradient Integrated Terminal (High-contrast text & clean ANSI colors)
-            # Use 6-digit RRGGBB + "00" alpha (8 hex digits total) so xterm.js keeps allowTransparency=true
-            # while computing selection contrast against RRGGBB instead of #000000 black!
-            "terminal.background": f"{c_step5[:7]}00",
-            "terminal.border": "#00000000",
-            "terminal.foreground": p["fg"],
-            "terminal.selectionBackground": p["selection"],
-            "terminal.inactiveSelectionBackground": p["selection_inactive"],
-            "terminal.findMatchBackground": p["find_match"],
-            "terminal.findMatchBorder": p["blue_accent"],
-            "terminal.findMatchHighlightBackground": p["find_match_highlight"],
-            "terminal.hoverHighlightBackground": p["word_highlight"],
-            "terminal.tab.activeBorder": p["blue_accent"],
-            "terminalCursor.foreground": p["blue_accent"],
-            "terminalCursor.background": c_step4,
-            "terminalCommandDecoration.defaultBackground": p["fg_dim"],
-            "terminalCommandDecoration.successBackground": "#16A34A" if ui_type == "light" else "#4ADE80",
-            "terminalCommandDecoration.errorBackground": "#DC2626" if ui_type == "light" else "#F87171",
-            "terminalOverviewRuler.cursorForeground": p["blue_accent"],
-            "terminalOverviewRuler.findMatchForeground": p["find_match"],
-            "terminalOverviewRuler.border": "#00000000",
-            "terminalStickyScroll.background": c_step3_opaque,
-            "terminalStickyScroll.border": "#00000000",
-            "terminalStickyScrollHover.background": c_step2,
-            "terminal.ansiBlack": p["ansi_black"],
-            "terminal.ansiRed": p["red_star"],
-            "terminal.ansiGreen": p["green_star"],
-            "terminal.ansiYellow": p["yellow_star"],
-            "terminal.ansiBlue": p["blue_star"],
-            "terminal.ansiMagenta": p["purple_blend"],
-            "terminal.ansiCyan": p["teal_blend"],
-            "terminal.ansiWhite": p["ansi_white"],
-            "terminal.ansiBrightBlack": p["fg_dim"],
-            "terminal.ansiBrightRed": p["red_star"],
-            "terminal.ansiBrightGreen": p["green_star"],
-            "terminal.ansiBrightYellow": p["orange_blend"],
-            "terminal.ansiBrightBlue": p["blue_star"],
-            "terminal.ansiBrightMagenta": p["purple_blend"],
-            "terminal.ansiBrightCyan": p["teal_blend"],
-            "terminal.ansiBrightWhite": p["fg"],
-
-            # Status Bar
-            "statusBar.background": c_step7,
-            "statusBar.foreground": p["fg"],
-            "statusBar.border": "#00000000",
-            "statusBar.debuggingBackground": p["blue_accent"],
-            "statusBar.debuggingForeground": p["badge_fg"],
-            "statusBar.noFolderBackground": c_step7,
-            "statusBarItem.remoteBackground": p["blue_accent"],
-            "statusBarItem.remoteForeground": p["badge_fg"],
-
-            # Editor Widgets, Inputs & Dropdowns
-            "editorWidget.background": c_step6,
-            "editorWidget.foreground": p["fg"],
-            "editorWidget.border": indent_guide,
-            "editorSuggestWidget.background": c_step6,
-            "editorSuggestWidget.border": indent_guide,
-            "editorSuggestWidget.foreground": p["fg"],
-            "editorSuggestWidget.highlightForeground": p["blue_accent"],
-            "editorSuggestWidget.selectedBackground": c_step2,
-            "editorHoverWidget.background": c_step6,
-            "editorHoverWidget.border": indent_guide,
-            "peekView.border": p["blue_accent"],
-            "peekViewEditor.background": c_step4,
-            "peekViewEditor.matchHighlightBackground": p["find_match_highlight"],
-            "peekViewResult.background": c_step2,
-            "peekViewTitle.background": c_step1,
-
-            # Crystal-Clear Code Review & Git Diff Highlights
-            "diffEditor.insertedTextBackground": "#16a34a24" if ui_type == "light" else "#2ea04330",
-            "diffEditor.removedTextBackground": "#dc262622" if ui_type == "light" else "#f8514930",
-            "diffEditor.insertedLineBackground": "#16a34a12" if ui_type == "light" else "#2ea04318",
-            "diffEditor.removedLineBackground": "#dc262612" if ui_type == "light" else "#f8514918",
-
-            "input.background": c_step4,
-            "input.foreground": p["fg"],
-            "input.border": indent_guide,
-            "input.placeholderForeground": p["fg_dim"],
-            "inputOption.activeBorder": p["blue_accent"],
-            "inputOption.activeBackground": p["selection_highlight"],
-            "dropdown.background": c_step4,
-            "dropdown.foreground": p["fg"],
-            "dropdown.border": indent_guide,
-            "button.background": p["blue_accent"],
-            "button.foreground": p["badge_fg"],
-            "button.hoverBackground": p["blue_star"],
-            "button.secondaryBackground": c_step2,
-            "button.secondaryForeground": p["fg"],
-            "badge.background": p["blue_accent"],
-            "badge.foreground": p["badge_fg"],
-
-            # Welcome Page & Walkthroughs
-            "welcomePage.background": "#00000000",
-            "welcomePage.tileBackground": lerp_hex(c_step4, c_step1, 0.30, "40"),
-            "welcomePage.tileHoverBackground": lerp_hex(c_step4, p["blue_accent"], 0.20, "55"),
-            "welcomePage.tileBorder": "#00000000",
-            "welcomePage.progress.background": c_step1,
-            "welcomePage.progress.foreground": p["blue_accent"],
-
-            # Tree & List Filter Widget (Explorer type-to-filter)
-            "listFilterWidget.background": c_step2,
-            "listFilterWidget.outline": "#00000000",
-            "listFilterWidget.noMatchesOutline": "#DC2626" if ui_type == "light" else "#F87171",
-            "listFilterWidget.shadow": "#00000000",
-
-            "scrollbar.shadow": "#00000000",
-            "scrollbarSlider.background": p["scrollbar"],
-            "scrollbarSlider.hoverBackground": p["scrollbar_hover"],
-            "scrollbarSlider.activeBackground": p["blue_accent"],
-
-            "gitDecoration.addedResourceForeground": "#15803D" if ui_type == "light" else "#4ADE80",
-            "gitDecoration.modifiedResourceForeground": p["blue_star"],
-            "gitDecoration.deletedResourceForeground": "#B91C1C" if ui_type == "light" else "#F87171",
-            "gitDecoration.untrackedResourceForeground": p["teal_blend"],
-            "gitDecoration.ignoredResourceForeground": p["fg_dim"],
-            "gitDecoration.conflictingResourceForeground": p["orange_blend"],
-
-            "notebook.editorBackground": c_step4,
-            "notebook.cellBorderColor": indent_guide,
-            "notebook.focusedCellBorder": p["blue_accent"],
-            "notebook.cellEditorBackground": c_step4,
-            "notebook.cellStatusBarItemHoverBackground": c_step2,
-        },
-        "tokenColors": [
-            {
-                "name": "Comments & Docblocks",
-                "scope": ["comment", "punctuation.definition.comment"],
-                "settings": {"foreground": p["comment"], "fontStyle": "italic"},
-            },
-            {
-                "name": "Docstrings",
-                "scope": ["string.quoted.docstring", "comment.block.documentation"],
-                "settings": {"foreground": p["docstring"], "fontStyle": "italic"},
-            },
-            {
-                "name": "Keywords & Storage",
-                "scope": [
-                    "keyword",
-                    "keyword.control",
-                    "keyword.operator.logical",
-                    "keyword.operator.wordlike",
-                    "keyword.operator.new",
-                    "storage",
-                    "storage.type",
-                    "storage.modifier",
-                ],
-                "settings": {"foreground": p["red_star"]},
-            },
-            {
-                "name": "Function Parameters & Decorators",
-                "scope": [
-                    "variable.parameter",
-                    "meta.function.parameters variable",
-                    "entity.name.variable.parameter",
-                    "meta.decorator",
-                    "entity.name.function.decorator",
-                    "punctuation.definition.decorator",
-                ],
-                "settings": {"foreground": p["orange_blend"]},
-            },
-            {
-                "name": "Classes, Types & Structs",
-                "scope": [
-                    "entity.name.type",
-                    "entity.name.class",
-                    "entity.other.inherited-class",
-                    "support.type",
-                    "support.class",
-                    "entity.name.namespace",
-                ],
-                "settings": {"foreground": p["yellow_star"]},
-            },
-            {
-                "name": "Strings",
-                "scope": ["string", "string.quoted", "string.template"],
-                "settings": {"foreground": p["green_star"]},
-            },
-            {
-                "name": "Operators, Punctuation & Regex",
-                "scope": [
-                    "keyword.operator",
-                    "punctuation.separator",
-                    "punctuation.terminator",
-                    "punctuation.accessor",
-                    "constant.character.escape",
-                    "punctuation.definition.template-expression",
-                    "constant.other.placeholder",
-                    "string.regexp",
-                ],
-                "settings": {"foreground": p["fg_muted"]},
-            },
-            {
-                "name": "Functions & Methods",
-                "scope": [
-                    "entity.name.function",
-                    "support.function",
-                    "meta.function-call.generic",
-                    "variable.function",
-                ],
-                "settings": {"foreground": p["blue_star"]},
-            },
-            {
-                "name": "Object Properties & Attributes",
-                "scope": [
-                    "variable.other.property",
-                    "support.variable.property",
-                    "meta.attribute",
-                    "entity.other.attribute-name",
-                ],
-                "settings": {"foreground": p["prop_blue"]},
-            },
-            {
-                "name": "Numbers, Constants & Booleans",
-                "scope": [
-                    "constant.numeric",
-                    "constant.language",
-                    "constant.character",
-                    "constant.other",
-                    "variable.other.constant",
-                ],
-                "settings": {"foreground": p["purple_blend"]},
-            },
-            {
-                "name": "Self / This / Language Variables",
-                "scope": ["variable.language", "variable.language.self", "variable.language.this"],
-                "settings": {"foreground": p["red_star"], "fontStyle": "italic"},
-            },
-            {
-                "name": "Variables & Identifiers",
-                "scope": [
-                    "variable",
-                    "variable.other.readwrite",
-                    "meta.definition.variable",
-                ],
-                "settings": {"foreground": p["fg"]},
-            },
-            {
-                "name": "HTML / JSX / XML Tags",
-                "scope": ["entity.name.tag", "punctuation.definition.tag"],
-                "settings": {"foreground": p["red_star"]},
-            },
-            {
-                "name": "JSON / YAML Keys",
-                "scope": [
-                    "support.type.property-name.json",
-                    "entity.name.tag.yaml",
-                ],
-                "settings": {"foreground": p["blue_star"]},
-            },
-            {
-                "name": "Markdown Headings",
-                "scope": ["markup.heading", "entity.name.section.markdown"],
-                "settings": {"foreground": p["red_star"], "fontStyle": "bold"},
-            },
-            {
-                "name": "Markdown Bold",
-                "scope": ["markup.bold"],
-                "settings": {"foreground": p["fg"], "fontStyle": "bold"},
-            },
-            {
-                "name": "Markdown Italic",
-                "scope": ["markup.italic"],
-                "settings": {"foreground": p["fg_muted"], "fontStyle": "italic"},
-            },
-            {
-                "name": "Markdown Inline Code & Raw Blocks",
-                "scope": ["markup.inline.raw", "markup.fenced_code.block"],
-                "settings": {"foreground": p["green_star"]},
-            },
-            {
-                "name": "Markdown Links",
-                "scope": [
-                    "markup.underline.link",
-                    "string.other.link",
-                    "support.class.math",
-                    "constant.character.math",
-                ],
-                "settings": {"foreground": p["blue_star"]},
-            },
-        ],
-        "semanticTokenColors": {
-            "function": p["blue_star"],
-            "method": p["blue_star"],
-            "class": p["yellow_star"],
-            "type": p["yellow_star"],
-            "interface": p["yellow_star"],
-            "namespace": p["prop_blue"],
-            "parameter": p["orange_blend"],
-            "variable.readonly": p["purple_blend"],
-            "property": p["prop_blue"],
-            "keyword": p["red_star"],
-            "number": p["purple_blend"],
-            "string": p["green_star"],
-            "decorator": p["orange_blend"],
-        },
-    }
+    if result.returncode != 0:
+        raise SystemExit(f"theme-factory.js failed:\n{result.stderr}")
+    return json.loads(result.stdout)
 
 
 # ===========================================================================
@@ -1016,92 +519,379 @@ PRISM_RAINBOW_LIGHT = {
     "purple_blend": "#5E358C",
 }
 
+# ===========================================================================
+# ACCESSIBILITY & OLED THEMES
+# ===========================================================================
+
+# True black, for OLED screens. Thin borders replace the usual background steps.
+MIDNIGHT = {
+    **PRISM_RAINBOW_DARK,
+    "gradient_stops": ["#000000"] * 4,
+    "ansi_black": "#0B0E14",
+}
+MIDNIGHT_RAISED = "#0B0E14"
+MIDNIGHT_LINE = "#1C222E"
+MIDNIGHT_OVERRIDES = {
+    **{
+        key: MIDNIGHT_RAISED
+        for key in (
+            "editorWidget.background",
+            "editorSuggestWidget.background",
+            "editorHoverWidget.background",
+            "input.background",
+            "dropdown.background",
+            "peekViewResult.background",
+            "peekViewTitle.background",
+            "list.hoverBackground",
+            "tab.hoverBackground",
+            "commandCenter.background",
+        )
+    },
+    **{
+        key: MIDNIGHT_LINE
+        for key in (
+            "sideBar.border",
+            "panel.border",
+            "editorGroup.border",
+            "editorGroupHeader.tabsBorder",
+            "activityBar.border",
+            "statusBar.border",
+            "titleBar.border",
+            "commandCenter.border",
+        )
+    },
+}
+
+# Every text color reaches 7:1 (WCAG AAA) and every region is outlined.
+HIGH_CONTRAST_DARK = {
+    "high_contrast": True,
+    "gradient_stops": ["#000000"] * 4,
+    "outline": "#7D9CC6",
+    "outline_active": "#FBBC04",
+    "line_num": "#B4C0CE",
+    "selection": "#3B82F680",
+    "selection_inactive": "#3B82F650",
+    "selection_highlight": "#60A5FA40",
+    "word_highlight": "#34A85340",
+    "word_highlight_strong": "#4285F450",
+    "find_match": "#FBBC0466",
+    "find_match_highlight": "#34A85350",
+    "scrollbar": "#8AB4F866",
+    "scrollbar_hover": "#8AB4F899",
+    "fg": "#FFFFFF",
+    "fg_muted": "#D6DEE8",
+    "fg_dim": "#B4C0CE",
+    "comment": "#B4C0CE",
+    "docstring": "#A8E6C1",
+    "badge_fg": "#000000",
+    "ansi_black": "#000000",
+    "ansi_white": "#FFFFFF",
+    "red_star": "#FF9C91",
+    "orange_blend": "#FFB878",
+    "yellow_star": "#FFD866",
+    "green_star": "#7EE2A0",
+    "teal_blend": "#7FDDE4",
+    "blue_star": "#9CC9FF",
+    "blue_accent": "#8AB4F8",
+    "prop_blue": "#BFDCFF",
+    "purple_blend": "#D0B4FF",
+}
+
+HIGH_CONTRAST_LIGHT = {
+    "high_contrast": True,
+    "gradient_stops": ["#FFFFFF"] * 4,
+    "outline": "#4A5E78",
+    "outline_active": "#A33B00",
+    "line_num": "#3D4A5A",
+    "selection": "#3B82F650",
+    "selection_inactive": "#3B82F630",
+    "selection_highlight": "#60A5FA38",
+    "word_highlight": "#34A85330",
+    "word_highlight_strong": "#4285F440",
+    "find_match": "#FBBC0480",
+    "find_match_highlight": "#34A85340",
+    "scrollbar": "#0B4FB355",
+    "scrollbar_hover": "#0B4FB388",
+    "fg": "#000000",
+    "fg_muted": "#2B3644",
+    "fg_dim": "#3D4A5A",
+    "comment": "#3D4A5A",
+    "docstring": "#0B5128",
+    "badge_fg": "#FFFFFF",
+    "ansi_black": "#000000",
+    "ansi_white": "#5A6675",
+    "red_star": "#8A1C15",
+    "orange_blend": "#6F3A08",
+    "yellow_star": "#5C4300",
+    "green_star": "#0B5128",
+    "teal_blend": "#0B4A57",
+    "blue_star": "#0B3F86",
+    "blue_accent": "#0B4FB3",
+    "prop_blue": "#1F3F66",
+    "purple_blend": "#4B2480",
+    "status": {
+        "error": "#8A1C15",
+        "removed": "#B91C1C",
+        "removed_text": "#8A1C15",
+        "added": "#15703A",
+        "added_text": "#0B5128",
+        "modified": "#0B4FB3",
+    },
+}
+
+# Code colors were solved to stay apart under simulated protanopia and deuteranopia (see
+# test/themes.test.js). Added and removed are blue and orange, never green and red.
+COLORBLIND_DARK = {
+    "gradient_stops": ["#0C1118", "#0F151E", "#121924", "#151D29"],
+    "line_num": "#64758A",
+    "selection": "#56B4E93D",
+    "selection_inactive": "#56B4E922",
+    "selection_highlight": "#56B4E928",
+    "word_highlight": "#56B4E922",
+    "word_highlight_strong": "#56B4E930",
+    "find_match": "#F0E44248",
+    "find_match_highlight": "#F0E4422A",
+    "scrollbar": "#56B4E92C",
+    "scrollbar_hover": "#56B4E950",
+    "fg": "#E8EEF5",
+    "fg_muted": "#A7B6C7",
+    "fg_dim": "#7F90A4",
+    "comment": "#7F90A4",
+    "docstring": "#9FB3C8",
+    "badge_fg": "#FFFFFF",
+    "ansi_black": "#0C1118",
+    "ansi_white": "#E8EEF5",
+    "red_star": "#DE7910",
+    "orange_blend": "#C2CCD8",
+    "yellow_star": "#98C3B3",
+    "green_star": "#E8D23E",
+    "teal_blend": "#5FC9D8",
+    "blue_star": "#559DFE",
+    "blue_accent": "#56B4E9",
+    "prop_blue": "#B5D8F5",
+    "purple_blend": "#F9B5FF",
+    "ansi_red": "#F0784A",
+    "ansi_bright_red": "#FF9A6E",
+    "ansi_green": "#3FBF9F",
+    "ansi_bright_green": "#7FDCC4",
+    "ansi_yellow": "#E8D23E",
+    "ansi_bright_yellow": "#FFF6B0",
+    "status": {
+        "error": "#FF9A6E",
+        "removed": "#F0883E",
+        "removed_text": "#F5A266",
+        "removed_fill": "#F0883E",
+        "added": "#58A6FF",
+        "added_text": "#79B8FF",
+        "added_fill": "#388BFD",
+        "modified": "#F0E68C",
+    },
+}
+
+COLORBLIND_LIGHT = {
+    "gradient_stops": ["#E7EFF7", "#EFF4FA", "#F7FAFD", "#FFFFFF"],
+    "line_num": "#74859A",
+    "selection": "#0072B226",
+    "selection_inactive": "#0072B214",
+    "selection_highlight": "#0072B220",
+    "word_highlight": "#0072B218",
+    "word_highlight_strong": "#0072B226",
+    "find_match": "#E69F0055",
+    "find_match_highlight": "#E69F0030",
+    "scrollbar": "#0072B238",
+    "scrollbar_hover": "#0072B258",
+    "fg": "#16202C",
+    "fg_muted": "#435365",
+    "fg_dim": "#5F6F82",
+    "comment": "#5F6F82",
+    "docstring": "#4F6275",
+    "badge_fg": "#FFFFFF",
+    "ansi_black": "#16202C",
+    "ansi_white": "#E7EFF7",
+    "red_star": "#BC4809",
+    "orange_blend": "#4A5668",
+    "yellow_star": "#0F3BB7",
+    "green_star": "#453A05",
+    "teal_blend": "#006D80",
+    "blue_star": "#376CD0",
+    "blue_accent": "#0072B2",
+    "prop_blue": "#1F4E79",
+    "purple_blend": "#771879",
+    "ansi_red": "#B34100",
+    "ansi_bright_red": "#8F3400",
+    "ansi_green": "#00705A",
+    "ansi_bright_green": "#005544",
+    "status": {
+        "error": "#A33B00",
+        "removed": "#C25A00",
+        "removed_text": "#A84A00",
+        "removed_fill": "#E07A1F",
+        "added": "#0969DA",
+        "added_text": "#0055B3",
+        "added_fill": "#1F75E0",
+        "modified": "#8F7600",
+    },
+}
+
+
+def colorblind_git_overrides(modified: str, added: str) -> dict:
+    """File colors in the Explorer: changed files must not share a hue with added ones."""
+    return {
+        "gitDecoration.modifiedResourceForeground": modified,
+        "gitDecoration.untrackedResourceForeground": added,
+    }
+
+
+# Light + dark pairs generated from the 4-color palettes of the same name in the Studio.
+PALETTE_THEMES = {
+    "Graphite": ["#52525B", "#71717A", "#A1A1AA", "#D4D4D8"],
+    "Terracotta": ["#9C4A2F", "#C97B5A", "#E0B08A", "#6F7F6A"],
+    "Moss": ["#4F6B2E", "#8A9A4B", "#C2B280", "#5B7F6B"],
+    "Fog": ["#5E7A94", "#8CA3B5", "#B7A6B8", "#8FAE9F"],
+    "Ume": ["#7B4B6A", "#B88A9E", "#8A8FA8", "#D8B4A0"],
+    "Meadow": ["#4D7C0F", "#84CC16", "#FDE68A", "#22A355"],
+}
+
 THEMES_MANIFEST = [
     {
-        "label": "Pure Blue Gradient (Sky to Sapphire Light)",
-        "uiTheme": "vs",
-        "file": "pure-blue-light-color-theme.json",
-        "palette": PURE_BLUE_LIGHT,
-        "type": "light",
-    },
-    {
-        "label": "Pure Blue Gradient (Abyssal Cobalt Dark)",
-        "uiTheme": "vs-dark",
-        "file": "pure-blue-dark-color-theme.json",
-        "palette": PURE_BLUE_DARK,
-        "type": "dark",
-    },
-    {
-        "label": "Pure Green Gradient (Mint to Emerald Light)",
-        "uiTheme": "vs",
-        "file": "pure-green-light-color-theme.json",
-        "palette": PURE_GREEN_LIGHT,
-        "type": "light",
-    },
-    {
-        "label": "Pure Green Gradient (Forest Emerald Dark)",
-        "uiTheme": "vs-dark",
-        "file": "pure-green-dark-color-theme.json",
-        "palette": PURE_GREEN_DARK,
-        "type": "dark",
-    },
-    {
-        "label": "Pure Pink Gradient (Sakura to Rose Light)",
-        "uiTheme": "vs",
-        "file": "pure-pink-light-color-theme.json",
-        "palette": PURE_PINK_LIGHT,
-        "type": "light",
-    },
-    {
-        "label": "Pure Pink Gradient (Velvet Berry Dark)",
-        "uiTheme": "vs-dark",
-        "file": "pure-pink-dark-color-theme.json",
-        "palette": PURE_PINK_DARK,
-        "type": "dark",
-    },
-    {
-        "label": "Pure Yellow Gradient (Sunlit Honey Light)",
-        "uiTheme": "vs",
-        "file": "pure-yellow-light-color-theme.json",
-        "palette": PURE_YELLOW_LIGHT,
-        "type": "light",
-    },
-    {
-        "label": "Pure Yellow Gradient (Golden Amber Dark)",
-        "uiTheme": "vs-dark",
-        "file": "pure-yellow-dark-color-theme.json",
-        "palette": PURE_YELLOW_DARK,
-        "type": "dark",
-    },
-    {
-        "label": "Pure Purple Gradient (Lavender to Amethyst Light)",
-        "uiTheme": "vs",
-        "file": "pure-purple-light-color-theme.json",
-        "palette": PURE_PURPLE_LIGHT,
-        "type": "light",
-    },
-    {
-        "label": "Pure Purple Gradient (Cosmic Amethyst Dark)",
-        "uiTheme": "vs-dark",
-        "file": "pure-purple-dark-color-theme.json",
-        "palette": PURE_PURPLE_DARK,
-        "type": "dark",
-    },
-    {
-        "label": "Prism Rainbow Gradient (Pastel 4-Color Light)",
+        "label": "Gradient — Light",
         "uiTheme": "vs",
         "file": "prism-rainbow-light-color-theme.json",
         "palette": PRISM_RAINBOW_LIGHT,
         "type": "light",
     },
     {
-        "label": "Prism Rainbow Gradient (Aurora 4-Color Dark)",
+        "label": "Gradient — Dark",
         "uiTheme": "vs-dark",
         "file": "prism-rainbow-dark-color-theme.json",
         "palette": PRISM_RAINBOW_DARK,
         "type": "dark",
     },
+    {
+        "label": "Gradient — Glacier Light",
+        "uiTheme": "vs",
+        "file": "pure-blue-light-color-theme.json",
+        "palette": PURE_BLUE_LIGHT,
+        "type": "light",
+    },
+    {
+        "label": "Gradient — Glacier Dark",
+        "uiTheme": "vs-dark",
+        "file": "pure-blue-dark-color-theme.json",
+        "palette": PURE_BLUE_DARK,
+        "type": "dark",
+    },
+    {
+        "label": "Gradient — Matcha Light",
+        "uiTheme": "vs",
+        "file": "pure-green-light-color-theme.json",
+        "palette": PURE_GREEN_LIGHT,
+        "type": "light",
+    },
+    {
+        "label": "Gradient — Pine Dark",
+        "uiTheme": "vs-dark",
+        "file": "pure-green-dark-color-theme.json",
+        "palette": PURE_GREEN_DARK,
+        "type": "dark",
+    },
+    {
+        "label": "Gradient — Rose Light",
+        "uiTheme": "vs",
+        "file": "pure-pink-light-color-theme.json",
+        "palette": PURE_PINK_LIGHT,
+        "type": "light",
+    },
+    {
+        "label": "Gradient — Berry Dark",
+        "uiTheme": "vs-dark",
+        "file": "pure-pink-dark-color-theme.json",
+        "palette": PURE_PINK_DARK,
+        "type": "dark",
+    },
+    {
+        "label": "Gradient — Cream Light",
+        "uiTheme": "vs",
+        "file": "pure-yellow-light-color-theme.json",
+        "palette": PURE_YELLOW_LIGHT,
+        "type": "light",
+    },
+    {
+        "label": "Gradient — Espresso Dark",
+        "uiTheme": "vs-dark",
+        "file": "pure-yellow-dark-color-theme.json",
+        "palette": PURE_YELLOW_DARK,
+        "type": "dark",
+    },
+    {
+        "label": "Gradient — Iris Light",
+        "uiTheme": "vs",
+        "file": "pure-purple-light-color-theme.json",
+        "palette": PURE_PURPLE_LIGHT,
+        "type": "light",
+    },
+    {
+        "label": "Gradient — Plum Dark",
+        "uiTheme": "vs-dark",
+        "file": "pure-purple-dark-color-theme.json",
+        "palette": PURE_PURPLE_DARK,
+        "type": "dark",
+    },
 ]
+
+for _name, _stops in PALETTE_THEMES.items():
+    for _mode, _ui in (("light", "vs"), ("dark", "vs-dark")):
+        THEMES_MANIFEST.append(
+            {
+                "label": f"Gradient — {_name} {_mode.title()}",
+                "uiTheme": _ui,
+                "file": f"{_name.lower()}-{_mode}-color-theme.json",
+                "stops": _stops,
+                "type": _mode,
+            }
+        )
+
+THEMES_MANIFEST += [
+    {
+        "label": "Gradient — Midnight",
+        "uiTheme": "vs-dark",
+        "file": "midnight-color-theme.json",
+        "palette": MIDNIGHT,
+        "overrides": MIDNIGHT_OVERRIDES,
+        "type": "dark",
+    },
+    {
+        "label": "Gradient — Colorblind Light",
+        "uiTheme": "vs",
+        "file": "colorblind-light-color-theme.json",
+        "palette": COLORBLIND_LIGHT,
+        "overrides": colorblind_git_overrides("#7A6400", "#0055B3"),
+        "type": "light",
+    },
+    {
+        "label": "Gradient — Colorblind Dark",
+        "uiTheme": "vs-dark",
+        "file": "colorblind-dark-color-theme.json",
+        "palette": COLORBLIND_DARK,
+        "overrides": colorblind_git_overrides("#F0E68C", "#79B8FF"),
+        "type": "dark",
+    },
+    {
+        "label": "Gradient — High Contrast Light",
+        "uiTheme": "hc-light",
+        "file": "high-contrast-light-color-theme.json",
+        "palette": HIGH_CONTRAST_LIGHT,
+        "type": "light",
+    },
+    {
+        "label": "Gradient — High Contrast Dark",
+        "uiTheme": "hc-black",
+        "file": "high-contrast-dark-color-theme.json",
+        "palette": HIGH_CONTRAST_DARK,
+        "type": "dark",
+    },
+]
+
 
 def get_all_themes_manifest() -> list[dict]:
     manifest = list(THEMES_MANIFEST)
@@ -1134,6 +924,67 @@ def build_package_json(manifest: list[dict]) -> dict:
     return existing
 
 
+def preview_card(theme: dict, ui_theme: str) -> str:
+    """One small editor window, drawn with the colors the theme really uses."""
+    c = {key: value[:7] for key, value in theme["colors"].items()}
+    code = theme["semanticTokenColors"]
+    comment = next(t for t in theme["tokenColors"] if "comment" in t["scope"])["settings"]["foreground"]
+    high_contrast = ui_theme.startswith("hc")
+    kind = "High contrast" if high_contrast else theme["type"].title()
+    faint = "rgba(15,23,42,0.10)" if theme["type"] == "light" else "rgba(255,255,255,0.10)"
+    line = f"1px solid {c['contrastBorder'] if high_contrast else faint}"
+    edge, side, canvas = c["titleBar.activeBackground"], c["sideBar.background"], c["editor.background"]
+    fg, muted = c["editor.foreground"], c["descriptionForeground"]
+
+    def span(role: str, text: str) -> str:
+        return f'<span style="color:{code[role]}">{html.escape(text)}</span>'
+
+    return f"""    <div class="win" style="background:{canvas};color:{fg};border:{line}">
+      <div class="w-title" style="background:linear-gradient(90deg,{edge},{side});border-bottom:{line}">
+        <div class="dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+        <div class="w-name">{html.escape(theme["name"])}</div>
+        <div class="w-badge" style="background:{c['button.background']};color:{c['button.foreground']}">{kind}</div>
+      </div>
+      <div class="w-body">
+        <div class="w-side" style="background:linear-gradient(180deg,{edge},{side},{canvas});border-right:{line}">
+          <div class="s-hdr" style="color:{muted}">EXPLORER</div>
+          <div class="s-item" style="background:{c['list.activeSelectionBackground']};color:{c['list.activeSelectionForeground']}">palette.py</div>
+          <div class="s-item" style="color:{c['gitDecoration.modifiedResourceForeground']}">colors.ts</div>
+          <div class="s-item" style="color:{c['gitDecoration.untrackedResourceForeground']}">render.rs</div>
+        </div>
+        <div class="w-ed" style="background:linear-gradient(135deg,{side} 0%,{canvas} 65%)">
+          <div class="w-tabs" style="background:{side};border-bottom:{line}">
+            <div class="w-tab" style="background:{canvas};color:{fg};border-top:2px solid {c['focusBorder']}">palette.py</div>
+            <div class="w-tab" style="color:{muted}">render.rs</div>
+          </div>
+          <div class="w-code">
+            <div style="color:{comment};font-style:italic"># Blend two colors</div>
+            <div>{span("keyword", "class")} {span("class", "Palette")}:</div>
+            <div>&nbsp;&nbsp;{span("keyword", "def")} {span("function", "mix")}({span("parameter", "self")}, {span("parameter", "ratio")}={span("number", "0.5")}):</div>
+            <div>&nbsp;&nbsp;&nbsp;&nbsp;{span("keyword", "return")} self.{span("property", "name")} + {span("string", '"soft"')}</div>
+          </div>
+          <div class="w-term" style="border-top:{line}">
+            <span style="color:{c['terminal.ansiGreen']}">✓ 3 passed</span> <span style="color:{c['terminal.ansiRed']}">✗ 1 failed</span>
+          </div>
+        </div>
+      </div>
+      <div class="w-status" style="background:linear-gradient(90deg,{edge},{side});border-top:{line};color:{c['statusBar.foreground']}">
+        <span>main*</span>
+        <span>{edge} → {canvas}</span>
+      </div>
+    </div>
+"""
+
+
+def build_preview(manifest: list[dict], themes: list[dict]) -> str:
+    """Refresh the theme cards in theme_preview.html, leaving the rest of the page alone."""
+    page = PREVIEW_HTML.read_text(encoding="utf-8")
+    head, rest = page.split("<!-- themes:start (written by build_themes.py) -->\n")
+    _, tail = rest.split("<!-- themes:end -->")
+    cards = "".join(preview_card(theme, item["uiTheme"]) for item, theme in zip(manifest, themes))
+    return f"{head}<!-- themes:start (written by build_themes.py) -->\n{cards}<!-- themes:end -->{tail}"
+
+
 def register_extension(ext_id: str, folder_name: str, ext_path: Path, version: str = EXT_VERSION):
     if not VSCODE_EXT_JSON.exists():
         return
@@ -1155,23 +1006,26 @@ def register_extension(ext_id: str, folder_name: str, ext_path: Path, version: s
         print(f"[WARN] Could not update extensions.json: {exc}")
 
 
-def main():
+def main(install: bool = True):
     manifest = get_all_themes_manifest()
     pkg_json = build_package_json(manifest)
+    themes = render_themes(manifest)
+    built_themes = {item["file"]: theme for item, theme in zip(manifest, themes)}
+    preview = build_preview(manifest, themes)
 
-    built_themes = {}
-    for item in manifest:
-        theme_obj = make_ombre_theme(item["label"], item["type"], item["palette"])
-        built_themes[item["file"]] = theme_obj
-
-    # Write to REPO_DIR and installed extension folder
-    for target_root in [REPO_DIR, EXT_DIR]:
+    # Write to REPO_DIR and, unless --no-install was given, the installed extension folder
+    for target_root in [REPO_DIR, EXT_DIR] if install else [REPO_DIR]:
         if target_root == REPO_DIR or target_root.exists():
             t_dir = target_root / "themes"
             t_dir.mkdir(parents=True, exist_ok=True)
             (target_root / "package.json").write_text(json.dumps(pkg_json, indent=2) + "\n", encoding="utf-8")
+            (target_root / PREVIEW_HTML.name).write_text(preview, encoding="utf-8")
             for filename, theme_obj in built_themes.items():
                 (t_dir / filename).write_text(json.dumps(theme_obj, indent=2) + "\n", encoding="utf-8")
+
+    if not install:
+        print(f"[OK] Built {len(built_themes)} themes in {REPO_DIR.name}.")
+        return
 
     register_extension(
         "iamqazolp.vscode-gradient-themes",
@@ -1184,4 +1038,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Build the color themes.")
+    parser.add_argument(
+        "--no-install",
+        action="store_true",
+        help="Only write to this repository; leave the installed extension alone.",
+    )
+    main(install=not parser.parse_args().no_install)

@@ -1,8 +1,8 @@
 {
   "name": "vscode-gradient-themes",
   "displayName": "VSCode Gradient Themes",
-  "description": "Full-workbench atmospheric gradient meshes, single-hue ombr\u00e9 themes, and a 0ms Status Bar Gradient Studio with 30+ curated palettes, Breathing Aurora animations, and a live 4-color sculptor.",
-  "version": "67676767.67676767.67676767",
+  "description": "Soft gradients for VS Code \u2014 29 built-in themes, including high contrast and colorblind-friendly ones, plus a live Gradient Studio in your status bar with custom palettes, gentle animations, and gradient code colors.",
+  "version": "67676767.67676767.67676768",
   "publisher": "iamqazolp",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -40,6 +40,9 @@
     "antigravity"
   ],
   "scripts": {
+    "vscode:uninstall": "node ./uninstall.js",
+    "build": "python3 build_themes.py --no-install",
+    "test": "node --test test/*.test.js",
     "bump": "python3 install.py --package --version",
     "package": "npx --yes @vscode/vsce package --baseImagesUrl https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main --baseContentUrl https://github.com/iamqazolp/vscode-gradient-themes/blob/main",
     "publish": "npx --yes @vscode/vsce publish --baseImagesUrl https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main --baseContentUrl https://github.com/iamqazolp/vscode-gradient-themes/blob/main",
@@ -48,86 +51,231 @@
   "activationEvents": [
     "onStartupFinished"
   ],
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
   "main": "./extension.js",
   "contributes": {
     "themes": [
       {
-        "label": "Pure Blue Gradient (Sky to Sapphire Light)",
-        "uiTheme": "vs",
-        "path": "./themes/pure-blue-light-color-theme.json"
-      },
-      {
-        "label": "Pure Blue Gradient (Abyssal Cobalt Dark)",
-        "uiTheme": "vs-dark",
-        "path": "./themes/pure-blue-dark-color-theme.json"
-      },
-      {
-        "label": "Pure Green Gradient (Mint to Emerald Light)",
-        "uiTheme": "vs",
-        "path": "./themes/pure-green-light-color-theme.json"
-      },
-      {
-        "label": "Pure Green Gradient (Forest Emerald Dark)",
-        "uiTheme": "vs-dark",
-        "path": "./themes/pure-green-dark-color-theme.json"
-      },
-      {
-        "label": "Pure Pink Gradient (Sakura to Rose Light)",
-        "uiTheme": "vs",
-        "path": "./themes/pure-pink-light-color-theme.json"
-      },
-      {
-        "label": "Pure Pink Gradient (Velvet Berry Dark)",
-        "uiTheme": "vs-dark",
-        "path": "./themes/pure-pink-dark-color-theme.json"
-      },
-      {
-        "label": "Pure Yellow Gradient (Sunlit Honey Light)",
-        "uiTheme": "vs",
-        "path": "./themes/pure-yellow-light-color-theme.json"
-      },
-      {
-        "label": "Pure Yellow Gradient (Golden Amber Dark)",
-        "uiTheme": "vs-dark",
-        "path": "./themes/pure-yellow-dark-color-theme.json"
-      },
-      {
-        "label": "Pure Purple Gradient (Lavender to Amethyst Light)",
-        "uiTheme": "vs",
-        "path": "./themes/pure-purple-light-color-theme.json"
-      },
-      {
-        "label": "Pure Purple Gradient (Cosmic Amethyst Dark)",
-        "uiTheme": "vs-dark",
-        "path": "./themes/pure-purple-dark-color-theme.json"
-      },
-      {
-        "label": "Prism Rainbow Gradient (Pastel 4-Color Light)",
+        "label": "Gradient \u2014 Light",
         "uiTheme": "vs",
         "path": "./themes/prism-rainbow-light-color-theme.json"
       },
       {
-        "label": "Prism Rainbow Gradient (Aurora 4-Color Dark)",
+        "label": "Gradient \u2014 Dark",
         "uiTheme": "vs-dark",
         "path": "./themes/prism-rainbow-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Glacier Light",
+        "uiTheme": "vs",
+        "path": "./themes/pure-blue-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Glacier Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/pure-blue-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Matcha Light",
+        "uiTheme": "vs",
+        "path": "./themes/pure-green-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Pine Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/pure-green-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Rose Light",
+        "uiTheme": "vs",
+        "path": "./themes/pure-pink-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Berry Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/pure-pink-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Cream Light",
+        "uiTheme": "vs",
+        "path": "./themes/pure-yellow-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Espresso Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/pure-yellow-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Iris Light",
+        "uiTheme": "vs",
+        "path": "./themes/pure-purple-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Plum Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/pure-purple-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Graphite Light",
+        "uiTheme": "vs",
+        "path": "./themes/graphite-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Graphite Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/graphite-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Terracotta Light",
+        "uiTheme": "vs",
+        "path": "./themes/terracotta-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Terracotta Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/terracotta-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Moss Light",
+        "uiTheme": "vs",
+        "path": "./themes/moss-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Moss Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/moss-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Fog Light",
+        "uiTheme": "vs",
+        "path": "./themes/fog-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Fog Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/fog-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Ume Light",
+        "uiTheme": "vs",
+        "path": "./themes/ume-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Ume Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/ume-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Meadow Light",
+        "uiTheme": "vs",
+        "path": "./themes/meadow-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Meadow Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/meadow-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Midnight",
+        "uiTheme": "vs-dark",
+        "path": "./themes/midnight-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Colorblind Light",
+        "uiTheme": "vs",
+        "path": "./themes/colorblind-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Colorblind Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/colorblind-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 High Contrast Light",
+        "uiTheme": "hc-light",
+        "path": "./themes/high-contrast-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 High Contrast Dark",
+        "uiTheme": "hc-black",
+        "path": "./themes/high-contrast-dark-color-theme.json"
       }
     ],
     "commands": [
       {
         "command": "gradientThemes.enableGradientOverlay",
-        "title": "Gradient Themes: Enable 4-Color Rainbow Gradient & Live Randomizer"
+        "title": "Gradient Themes: Enable Gradient Overlay & Studio"
       },
       {
         "command": "gradientThemes.disableGradientOverlay",
-        "title": "Gradient Themes: Disable 4-Color Rainbow Gradient Overlay"
+        "title": "Gradient Themes: Disable Gradient Overlay"
       },
       {
         "command": "gradientThemes.rollRandomTheme",
-        "title": "Gradient Themes: Roll Random Single-Color Glacial Theme"
+        "title": "Gradient Themes: Pick a Random Built-in Theme"
+      },
+      {
+        "command": "gradientThemes.matchSystemAppearance",
+        "title": "Gradient Themes: Follow System Light / Dark Mode\u2026"
+      },
+      {
+        "command": "gradientThemes.savePaletteAsTheme",
+        "title": "Gradient Themes: Save Palette as Theme\u2026"
+      },
+      {
+        "command": "gradientThemes.pinProjectPalette",
+        "title": "Gradient Themes: Pin Palette to This Project\u2026"
+      },
+      {
+        "command": "gradientThemes.unpinProjectPalette",
+        "title": "Gradient Themes: Unpin This Project\u2019s Palette"
+      },
+      {
+        "command": "gradientThemes.openStudio",
+        "title": "Gradient Themes: Open Gradient Studio"
+      },
+      {
+        "command": "gradientThemes.randomPalette",
+        "title": "Gradient Themes: Random Palette"
+      },
+      {
+        "command": "gradientThemes.previousPalette",
+        "title": "Gradient Themes: Previous Palette"
+      },
+      {
+        "command": "gradientThemes.swapCorners",
+        "title": "Gradient Themes: Swap Corner Colors"
+      },
+      {
+        "command": "gradientThemes.toggleOverlay",
+        "title": "Gradient Themes: Turn Color Wash On / Off"
+      },
+      {
+        "command": "gradientThemes.toggleBreathing",
+        "title": "Gradient Themes: Toggle Breathing"
+      },
+      {
+        "command": "gradientThemes.toggleSeamless",
+        "title": "Gradient Themes: Toggle Seamless / Per-Panel"
+      },
+      {
+        "command": "gradientThemes.toggleSyntaxMode",
+        "title": "Gradient Themes: Toggle Code Color Mode"
+      },
+      {
+        "command": "gradientThemes.increaseStrength",
+        "title": "Gradient Themes: Increase Strength"
+      },
+      {
+        "command": "gradientThemes.decreaseStrength",
+        "title": "Gradient Themes: Decrease Strength"
       },
       {
         "command": "gradientThemes.openPreview",
-        "title": "Gradient Themes: Open Interactive Theme & Gradient Preview",
+        "title": "Gradient Themes: Open Preview & Color Studio",
         "icon": "$(symbol-color)"
       },
       {
@@ -158,8 +306,85 @@
           "type": "boolean",
           "default": true,
           "description": "Enable anonymous extension usage and error telemetry (automatically disabled for the extension author and when VSCode telemetry is off)."
+        },
+        "gradientThemes.projectPalette": {
+          "type": "string",
+          "default": "",
+          "scope": "window",
+          "markdownDescription": "Palette for this project, so its window is easy to recognize. Use a palette name such as `Terracotta`, a share code, or 4 hex colors. Best set in workspace settings. Needs the gradient overlay."
+        },
+        "gradientThemes.syncPalettes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include Studio favorites and custom palettes in Settings Sync."
         }
       }
+    },
+    "keybindings": [
+      {
+        "command": "gradientThemes.openStudio",
+        "key": "shift+alt+p",
+        "when": "gradientThemes.studioConnected"
+      },
+      {
+        "command": "gradientThemes.randomPalette",
+        "key": "shift+alt+g",
+        "when": "gradientThemes.studioConnected"
+      },
+      {
+        "command": "gradientThemes.previousPalette",
+        "key": "shift+alt+z",
+        "when": "gradientThemes.studioConnected"
+      },
+      {
+        "command": "gradientThemes.toggleBreathing",
+        "key": "shift+alt+b",
+        "when": "gradientThemes.studioConnected"
+      },
+      {
+        "command": "gradientThemes.toggleSeamless",
+        "key": "shift+alt+s",
+        "when": "gradientThemes.studioConnected"
+      },
+      {
+        "command": "gradientThemes.toggleSyntaxMode",
+        "key": "shift+alt+c",
+        "when": "gradientThemes.studioConnected"
+      },
+      {
+        "command": "gradientThemes.swapCorners",
+        "key": "shift+alt+r",
+        "when": "gradientThemes.studioConnected"
+      },
+      {
+        "command": "gradientThemes.increaseStrength",
+        "key": "shift+alt+up",
+        "when": "gradientThemes.studioConnected"
+      },
+      {
+        "command": "gradientThemes.decreaseStrength",
+        "key": "shift+alt+down",
+        "when": "gradientThemes.studioConnected"
+      },
+      {
+        "command": "gradientThemes.toggleOverlay",
+        "key": "shift+alt+0",
+        "when": "gradientThemes.studioConnected"
+      }
+    ],
+    "configurationDefaults": {
+      "terminal.integrated.commandsToSkipShell": [
+        "gradientThemes.openStudio",
+        "gradientThemes.randomPalette",
+        "gradientThemes.previousPalette",
+        "gradientThemes.toggleBreathing",
+        "gradientThemes.toggleSeamless",
+        "gradientThemes.toggleSyntaxMode",
+        "gradientThemes.swapCorners",
+        "gradientThemes.increaseStrength",
+        "gradientThemes.decreaseStrength",
+        "gradientThemes.toggleOverlay"
+      ]
     }
   }
 }
