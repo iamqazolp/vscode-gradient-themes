@@ -6,7 +6,7 @@
 [![Latest release](https://img.shields.io/github/v/release/iamqazolp/vscode-gradient-themes?label=Release&color=22c55e)](https://github.com/iamqazolp/vscode-gradient-themes/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-a855f7.svg)](https://github.com/iamqazolp/vscode-gradient-themes/blob/main/LICENSE)
 
-![Six themes with their color washes, then Gradient Studio](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/whats-new.gif)
+![A plain editor filling with color, a wall of themes, then palettes changing in Gradient Studio](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/promo.webp)
 
 ## Get Started
 
