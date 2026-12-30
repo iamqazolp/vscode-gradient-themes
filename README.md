@@ -6,7 +6,7 @@
 [![Report Issue](https://img.shields.io/badge/Issues-Report%20Bug%20%2F%20Feature-f59e0b?logo=github)](https://github.com/iamqazolp/vscode-gradient-themes/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-a855f7.svg)](https://github.com/iamqazolp/vscode-gradient-themes/blob/main/LICENSE)
 
-> **Soft color washes for your editor.** Use any of the 29 built-in themes or drape a gentle gradient right over the theme you already love — in VS Code, Cursor, Windsurf, and Antigravity.
+> **Soft color washes for your editor.** Use any of the 41 built-in themes or drape a gentle gradient right over the theme you already love — in VS Code, Cursor, Windsurf, and Antigravity.
 
 ![Six themes with their color washes, then Gradient Studio](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/whats-new.gif)
 
@@ -30,7 +30,7 @@
 | :---: | :---: |
 | ![Gradient Studio Light](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/gradient-studio-light.png) | ![Gradient Studio Dark](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/gradient-studio-dark.png) |
 
-* **One click, new mood** — Hit the dice in the status bar to roll a fresh palette, or open **Studio** to browse 36 presets and save your own 4-color mixes.
+* **One click, new mood** — Hit the dice in the status bar to roll a fresh palette, or open **Studio** to browse 42 presets and save your own 4-color mixes.
 * **Keep your favorite theme** — Already love One Dark, Catppuccin, or GitHub? Keep it! The color wash blends softly on top, and you can toggle it off anytime with **Mode**.
 * **Gentle motion** — Turn on **Breathe** to let colors drift slowly while you work (it pauses when you switch windows, and stays still if your system asks for reduced motion).
 * **Day and night palettes** — Studio remembers one palette for light themes and another for dark ones, and switches along with your theme.
@@ -57,12 +57,18 @@
 | `Gradient — Fog Light` | `Gradient — Fog Dark` |
 | `Gradient — Ume Light` | `Gradient — Ume Dark` |
 | `Gradient — Meadow Light` | `Gradient — Meadow Dark` |
+| `Gradient — Peony Light` | `Gradient — Peony Dark` |
+| `Gradient — Apricot Light` | `Gradient — Apricot Dark` |
+| `Gradient — Dawn Light` | `Gradient — Dawn Dark` |
+| `Gradient — Wisteria Light` | `Gradient — Wisteria Dark` |
+| `Gradient — Seafoam Light` | `Gradient — Seafoam Dark` |
+| `Gradient — Linen Light` | `Gradient — Linen Dark` |
 | | `Gradient — Midnight` *(true black)* |
 | `Gradient — Colorblind Light` | `Gradient — Colorblind Dark` |
 | `Gradient — High Contrast Light` | `Gradient — High Contrast Dark` |
 
 * **Colorblind** themes mark added and removed lines in blue and orange, and keep code colors distinct for red-green color blindness.
-* The themes from **Graphite** to **Meadow** start with their own matching palette. Once you pick a palette in Studio, yours is used everywhere.
+* The themes from **Graphite** to **Linen** start with their own matching palette. Once you pick a palette in Studio, yours is used everywhere.
 * **Midnight** and **High Contrast** start without the color wash. Pick a palette in Studio if you want it there.
 * To switch with your system's light and dark mode, run **Gradient Themes: Follow System Light / Dark Mode** from the Command Palette and choose a pair.
 

@@ -31,7 +31,7 @@ python3 add_color.py randomizer --name "Cyber Mint" --stops "#06B6D4,#10B981,#3B
 ```
 
 ### Add a Built-in Theme Pair from a 4-Color Palette
-Add the name and its four colors to `PALETTE_THEMES` in [`build_themes.py`](./build_themes.py), then rebuild. This is how Graphite, Terracotta, Moss, Fog, Ume and Meadow are made, and it uses the same code as **Save as Theme** in the Studio.
+Add the name and its four colors to `PALETTE_THEMES` in [`build_themes.py`](./build_themes.py), then rebuild. This is how the themes from Graphite to Linen are made, and it uses the same code as **Save as Theme** in the Studio.
 
 ```bash
 python3 build_themes.py --no-install   # only writes to this repository

@@ -752,6 +752,12 @@ PALETTE_THEMES = {
     "Fog": ["#5E7A94", "#8CA3B5", "#B7A6B8", "#8FAE9F"],
     "Ume": ["#7B4B6A", "#B88A9E", "#8A8FA8", "#D8B4A0"],
     "Meadow": ["#4D7C0F", "#84CC16", "#FDE68A", "#22A355"],
+    "Peony": ["#B5657A", "#E3A6B0", "#EBCDB4", "#A98BB0"],
+    "Apricot": ["#C27A4A", "#E8B184", "#F0D6A0", "#D4929A"],
+    "Dawn": ["#566A9E", "#9AA3CC", "#D8AFC0", "#EBC7A4"],
+    "Wisteria": ["#7468A6", "#A99BD0", "#D3B6D6", "#8FA9CC"],
+    "Seafoam": ["#3F8580", "#86BFB2", "#D3DDB4", "#7FA8C4"],
+    "Linen": ["#8C7558", "#B8A183", "#DCCBAE", "#A0A68C"],
 }
 
 THEMES_MANIFEST = [

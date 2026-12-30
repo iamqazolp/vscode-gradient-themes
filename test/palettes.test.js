@@ -24,7 +24,7 @@ test("curated palettes load from the Studio script", () => {
   const py = fs.readFileSync(path.join(root, "build_themes.py"), "utf8");
   const section = py.slice(py.indexOf("PALETTE_THEMES = {"), py.indexOf("THEMES_MANIFEST = ["));
   const themed = [...section.matchAll(/"(\w+)": (\[[^\]]+\])/g)];
-  assert.equal(themed.length, 6);
+  assert.equal(themed.length, 12);
   for (const [, name, stops] of themed) {
     assert.deepEqual(palettes.find((p) => p.name === name)?.stops, JSON.parse(stops), name);
   }

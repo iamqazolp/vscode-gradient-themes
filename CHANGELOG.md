@@ -7,7 +7,7 @@ All notable changes to **VSCode Gradient Themes** will be documented in this fil
 ## [67676767.67676767.67676769] - 2026-12-30
 
 ### Added
-- **17 new themes (29 in total)**: Graphite, Terracotta, Moss, Fog, Ume and Meadow, each in light and dark; Midnight (true black); and Colorblind and High Contrast pairs. The first six are also Studio palettes, under a new **Muted** tab.
+- **29 new themes (41 in total)**: Graphite, Terracotta, Moss, Fog, Ume, Meadow, Peony, Apricot, Dawn, Wisteria, Seafoam and Linen, each in light and dark; Midnight (true black); and Colorblind and High Contrast pairs. The pairs from Graphite to Linen are also Studio palettes, most of them under a new **Muted** tab.
 - **Separate palettes for light and dark themes**: Studio remembers one for each and switches when your theme does.
 - **Follow System Light / Dark Mode**: pick a pair of themes and VS Code switches between them with your system.
 - **Save as Theme**: turns any palette into an installable light and dark theme that works without the overlay.
@@ -15,7 +15,7 @@ All notable changes to **VSCode Gradient Themes** will be documented in this fil
 - **Copy Code**: a short code for sharing a palette. Paste it into Studio to use it.
 - **Settings Sync** for favorites and custom palettes. Turn it off with `gradientThemes.syncPalettes`.
 - **Changeable shortcuts**: every Studio action is now a command.
-- **Matching palettes**: Graphite, Terracotta, Moss, Fog, Ume and Meadow start with their own palette, until you pick one.
+- **Matching palettes**: the themes from Graphite to Linen start with their own palette, until you pick one.
 - A short welcome page, and a message explaining what to do when macOS or file permissions block the color wash.
 
 ### Changed

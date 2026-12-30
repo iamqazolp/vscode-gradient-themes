@@ -1,7 +1,7 @@
 {
   "name": "vscode-gradient-themes",
   "displayName": "VSCode Gradient Themes",
-  "description": "Soft gradients for VS Code \u2014 29 built-in themes, including high contrast and colorblind-friendly ones, plus a live Gradient Studio in your status bar with custom palettes, gentle animations, and gradient code colors.",
+  "description": "Soft gradients for VS Code \u2014 41 built-in themes, including high contrast and colorblind-friendly ones, plus a live Gradient Studio in your status bar with custom palettes, gentle animations, and gradient code colors.",
   "version": "67676767.67676767.67676769",
   "publisher": "iamqazolp",
   "license": "MIT",
@@ -179,6 +179,66 @@
         "path": "./themes/meadow-dark-color-theme.json"
       },
       {
+        "label": "Gradient \u2014 Peony Light",
+        "uiTheme": "vs",
+        "path": "./themes/peony-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Peony Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/peony-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Apricot Light",
+        "uiTheme": "vs",
+        "path": "./themes/apricot-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Apricot Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/apricot-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Dawn Light",
+        "uiTheme": "vs",
+        "path": "./themes/dawn-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Dawn Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/dawn-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Wisteria Light",
+        "uiTheme": "vs",
+        "path": "./themes/wisteria-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Wisteria Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/wisteria-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Seafoam Light",
+        "uiTheme": "vs",
+        "path": "./themes/seafoam-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Seafoam Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/seafoam-dark-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Linen Light",
+        "uiTheme": "vs",
+        "path": "./themes/linen-light-color-theme.json"
+      },
+      {
+        "label": "Gradient \u2014 Linen Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/linen-dark-color-theme.json"
+      },
+      {
         "label": "Gradient \u2014 Midnight",
         "uiTheme": "vs-dark",
         "path": "./themes/midnight-color-theme.json"
@@ -315,7 +375,7 @@
           {
             "id": "theme",
             "title": "Pick a theme",
-            "description": "29 to choose from, or keep the theme you already use.\n[Browse Themes](command:workbench.action.selectTheme)",
+            "description": "41 to choose from, or keep the theme you already use.\n[Browse Themes](command:workbench.action.selectTheme)",
             "media": {
               "svg": "media/welcome.svg",
               "altText": "An editor window with a soft four-color wash"
