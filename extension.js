@@ -24,6 +24,7 @@ const MARKETPLACE_URL =
 const AUTHOR_USERNAMES = new Set(["iamqazolp"]);
 
 const PREVIOUS_SETTINGS_KEY = "overlay.previousSettings";
+const BLOCKED_NOTICE_KEY = "blockedOverlayNotice";
 const LIBRARY_KEY = "studio.library";
 
 let telemetryLogger = null;
@@ -349,6 +350,40 @@ async function disableGradientOverlay(context) {
   }
 }
 
+/**
+ * Themes work without the overlay, so a silent failure looks like "the gradient is missing".
+ * Say why once per version, and how to allow it.
+ */
+async function explainBlockedOverlay(context, hash) {
+  if (context.globalState.get(BLOCKED_NOTICE_KEY) === hash) return;
+  await context.globalState.update(BLOCKED_NOTICE_KEY, hash);
+
+  const app = vscode.env.appName;
+  const isMac = process.platform === "darwin";
+  const fix = isMac
+    ? `Turn on ${app} under System Settings > Privacy & Security > App Management, then try again.`
+    : `${app} is installed somewhere your account can't change. Installing it for your user only fixes this.`;
+  const choice = await vscode.window.showWarningMessage(
+    `Gradient Themes couldn't add the color wash to ${app}. The themes still work. ${fix}`,
+    ...(isMac ? ["Open System Settings"] : []),
+    "Try Again",
+    "Don't Use the Color Wash"
+  );
+  if (choice === "Open System Settings") {
+    await vscode.env.openExternal(
+      vscode.Uri.parse("x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")
+    );
+    // Ask again next time, now that it may be allowed
+    await context.globalState.update(BLOCKED_NOTICE_KEY, undefined);
+  } else if (choice === "Try Again") {
+    await enableGradientOverlay(context, false);
+  } else if (choice === "Don't Use the Color Wash") {
+    await vscode.workspace
+      .getConfiguration("gradientThemes")
+      .update("autoEnableOverlay", false, vscode.ConfigurationTarget.Global);
+  }
+}
+
 function showReloadStatusBarPrompt(context) {
   const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 10000);
   item.text = "$(sparkle) Reload for Gradient";
@@ -406,6 +441,8 @@ async function autoSyncWorkbenchOnStartup(context) {
       } else if (choice === "Disable Overlay") {
         await disableGradientOverlay(context);
       }
+    } else {
+      await explainBlockedOverlay(context, hash);
     }
   } catch (err) {
     if (telemetryOutputChannel) {

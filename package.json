@@ -2,7 +2,7 @@
   "name": "vscode-gradient-themes",
   "displayName": "VSCode Gradient Themes",
   "description": "Soft gradients for VS Code \u2014 29 built-in themes, including high contrast and colorblind-friendly ones, plus a live Gradient Studio in your status bar with custom palettes, gentle animations, and gradient code colors.",
-  "version": "67676767.67676767.67676768",
+  "version": "67676767.67676767.67676769",
   "publisher": "iamqazolp",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -294,6 +294,51 @@
         "icon": "$(graph)"
       }
     ],
+    "walkthroughs": [
+      {
+        "id": "welcome",
+        "title": "Get Started with Gradient Themes",
+        "description": "Pick a theme, pick a palette, done.",
+        "steps": [
+          {
+            "id": "reload",
+            "title": "Turn on the color wash",
+            "description": "The soft gradient appears after one window reload.\n[Reload Window](command:workbench.action.reloadWindow)",
+            "media": {
+              "svg": "media/welcome.svg",
+              "altText": "An editor window with a soft four-color wash"
+            },
+            "completionEvents": [
+              "onCommand:workbench.action.reloadWindow"
+            ]
+          },
+          {
+            "id": "theme",
+            "title": "Pick a theme",
+            "description": "29 to choose from, or keep the theme you already use.\n[Browse Themes](command:workbench.action.selectTheme)",
+            "media": {
+              "svg": "media/welcome.svg",
+              "altText": "An editor window with a soft four-color wash"
+            },
+            "completionEvents": [
+              "onSettingChanged:workbench.colorTheme"
+            ]
+          },
+          {
+            "id": "palette",
+            "title": "Pick a palette",
+            "description": "Open Studio from the status bar any time. Turn the wash off and on with Alt+Shift+0.\n[Open Studio](command:gradientThemes.openStudio)",
+            "media": {
+              "svg": "media/welcome.svg",
+              "altText": "An editor window with a soft four-color wash"
+            },
+            "completionEvents": [
+              "onCommand:gradientThemes.openStudio"
+            ]
+          }
+        ]
+      }
+    ],
     "configuration": {
       "title": "VSCode Gradient Themes",
       "properties": {
@@ -358,12 +403,12 @@
       },
       {
         "command": "gradientThemes.increaseStrength",
-        "key": "shift+alt+up",
+        "key": "shift+alt+=",
         "when": "gradientThemes.studioConnected"
       },
       {
         "command": "gradientThemes.decreaseStrength",
-        "key": "shift+alt+down",
+        "key": "shift+alt+-",
         "when": "gradientThemes.studioConnected"
       },
       {

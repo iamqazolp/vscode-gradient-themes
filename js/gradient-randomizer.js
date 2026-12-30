@@ -8,7 +8,7 @@
  *   • Left-Click `↻` in Status Bar (or press `Alt + Shift + G`):
  *       Rolls a new 7%–22% translucent 4-color gradient + angles live!
  *   • Right-Click or Shift-Click `↻` (or press `Alt + Shift + 0`):
- *       Toggles between Gradient Classic and Overlay Off.
+ *       Turns the overlay off, or back on with the same palette.
  *   • Cmd+Click (Mac) / Ctrl+Click (Win/Linux) `↻`:
  *       Toggles "Randomize Gradient on Startup" on/off.
  * ============================================================================
@@ -565,13 +565,21 @@
     const project = projectSession[themeMode()] || resolveProjectPalette();
     if (project) return project;
     const parsed = readJson(`${STORAGE_KEY_STATE_BY_MODE}.${themeMode()}`, null);
-    if (parsed && typeof parsed.name === "string") {
+    if (!parsed) return matchingPalette();
+    if (typeof parsed.name === "string") {
       parsed.name = normalizePaletteName(parsed.name);
     }
     return parsed;
   }
 
-  /** Remember the user's choice. `null` means the default palette. */
+  /** Until the user picks a palette, themes named after one (Moss, Fog, ...) use it. */
+  function matchingPalette() {
+    const theme = activeGradientTheme().replace(/-(light|dark)$/, "");
+    const match = CURATED_PALETTES.find((p) => p.name.toLowerCase() === theme);
+    return match ? { name: match.name, stops: match.stops } : null;
+  }
+
+  /** Remember the user's choice. `null` means they chose the default palette. */
   function storePalette(palette) {
     const wb = getWorkbench();
     const theme = activeGradientTheme(wb);
@@ -587,8 +595,29 @@
       return;
     }
     const key = `${STORAGE_KEY_STATE_BY_MODE}.${themeMode(wb)}`;
-    if (palette) {
-      writeJson(key, palette);
+    if (palette && palette.isNativeOff) {
+      const current = readJson(key, null);
+      const previous = current && current.isNativeOff ? current.previous : current;
+      writeJson(key, { ...palette, previous: previous || null });
+    } else {
+      writeJson(key, palette || CURATED_PALETTES[0]);
+    }
+  }
+
+  /** Forget that the overlay was turned off, so whatever was showing before applies again. */
+  function clearStoredOff() {
+    const wb = getWorkbench();
+    const mode = themeMode(wb);
+    const paused = pausedTheme(wb);
+    if (paused) {
+      writeJson(STORAGE_KEY_THEME_OPT_IN, [...readJson(STORAGE_KEY_THEME_OPT_IN, []), paused]);
+    }
+    if (projectSession[mode] && projectSession[mode].isNativeOff) delete projectSession[mode];
+    const key = `${STORAGE_KEY_STATE_BY_MODE}.${mode}`;
+    const stored = readJson(key, null);
+    if (!stored || !stored.isNativeOff) return;
+    if (stored.previous) {
+      writeJson(key, stored.previous);
     } else {
       localStorage.removeItem(key);
     }
@@ -2237,8 +2266,26 @@
     return out;
   }
 
+  /**
+   * Soft palettes nearly vanish once they are 80% transparent. Paint them with more color at the
+   * same brightness (a little darker in dark themes, so code stays readable). Vivid palettes and
+   * plain grays come back unchanged.
+   */
+  function washStops(stops, isDark = themeMode() === "dark") {
+    const unit = (v) => Math.max(0, Math.min(1, v));
+    const vivid = stops.reduce((sum, c) => sum + Math.max(...c) - Math.min(...c), 0) / 4 / 255;
+    if (vivid >= 0.45) return stops;
+    const boost = 1 + (0.45 / Math.max(vivid, 0.1) - 1) * unit((vivid - 0.04) / 0.06);
+    const dim = isDark ? unit((0.45 - vivid) / 0.12) : 0;
+    return stops.map((c) => {
+      const luma = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+      const target = luma + (Math.min(luma, 125) - luma) * dim;
+      return c.map((v) => Math.round(Math.max(0, Math.min(255, target + (v - luma) * boost))));
+    });
+  }
+
   function buildMeshCss(cStops, cAngles, kVal, coords) {
-    const [s1, s2, s3, s4] = cStops;
+    const [s1, s2, s3, s4] = washStops(cStops);
     const r1 = rgba(s1, 0.18 * kVal);
     const r2 = rgba(s2, 0.18 * kVal);
     const r3 = rgba(s3, 0.18 * kVal);
@@ -2265,7 +2312,7 @@
   }
 
   function buildBarCss(cStops, cAngles, kVal) {
-    const [s1, s2, s3, s4] = cStops;
+    const [s1, s2, s3, s4] = washStops(cStops);
     return `linear-gradient(${Math.round(cAngles.bar)}deg, ${rgba(s1, 0.20 * kVal)} 0%, ${rgba(
       s2,
       0.15 * kVal
@@ -2273,7 +2320,7 @@
   }
 
   function buildSideCss(cStops, cAngles, kVal) {
-    const [s1, s2, s3, s4] = cStops;
+    const [s1, s2, s3, s4] = washStops(cStops);
     return `linear-gradient(${Math.round(cAngles.side)}deg, ${rgba(s1, 0.16 * kVal)} 0%, ${rgba(
       s2,
       0.13 * kVal
@@ -2281,7 +2328,7 @@
   }
 
   function buildTerminalPanelCss(cStops, cAngles, kVal, coords) {
-    const [s1, s2, s3, s4] = cStops;
+    const [s1, s2, s3, s4] = washStops(cStops);
     const r1 = rgba(s1, 0.18 * kVal);
     const r2 = rgba(s2, 0.18 * kVal);
     const r3 = rgba(s3, 0.18 * kVal);
@@ -2342,7 +2389,7 @@
       syncDarkXtermTerminals(wb);
     }
     const isDark = wb.classList.contains("vs-dark") || wb.classList.contains("hc-black");
-    const [c1, c2, c3, c4] = stops;
+    const [c1, c2, c3, c4] = washStops(stops, isDark);
     const defaultMeshCss = buildMeshCss(stops, angles, k, coords);
     const defaultTerminalPanelCss = buildTerminalPanelCss(stops, angles, k, coords);
     setBackdropMesh(wb, defaultMeshCss);
@@ -3375,14 +3422,13 @@
     }
   }
 
-  function toggleResetOrNative() {
+  function toggleOverlay() {
     const saved = getSavedPalette();
-    if (!saved || saved.isDefault) {
-      // Currently on Gradient Classic -> switch to Overlay Off
-      applyPaletteToWorkbench({ name: "Overlay Off", isNativeOff: true });
+    if (saved && saved.isNativeOff) {
+      clearStoredOff();
+      applyPaletteToWorkbench(getSavedPalette(), { isRefresh: true });
     } else {
-      // Currently on a custom palette or Overlay Off -> reset to Gradient Classic
-      applyPaletteToWorkbench(null);
+      applyPaletteToWorkbench({ name: "Overlay Off", isNativeOff: true }, { skipHistory: true });
     }
   }
 
@@ -4085,7 +4131,7 @@
       if (activeComponent !== "all") {
         toggleComponentEnabled(activeComponent);
       } else {
-        toggleResetOrNative();
+        toggleOverlay();
       }
     });
 
@@ -4555,7 +4601,7 @@
         return;
       }
       if (e.shiftKey) {
-        toggleResetOrNative();
+        toggleOverlay();
         return;
       }
       const saved = getSavedPalette();
@@ -4566,7 +4612,7 @@
     pill.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      toggleResetOrNative();
+      toggleOverlay();
     });
 
     rightItems.insertBefore(item, rightItems.firstChild);
@@ -4915,7 +4961,7 @@
     },
     previous: undoPreviousRoll,
     rotate: () => rotateActiveStops(false),
-    toggleOverlay: toggleResetOrNative,
+    toggleOverlay,
     openStudio: togglePalettePopover,
     breathe: toggleBreathing,
     seamless: toggleSeamlessMode,
@@ -4932,8 +4978,8 @@
     KeyB: "breathe",
     KeyS: "seamless",
     KeyC: "syntaxMode",
-    ArrowUp: "strengthUp",
-    ArrowDown: "strengthDown",
+    Equal: "strengthUp",
+    Minus: "strengthDown",
   };
 
   // ==========================================================================

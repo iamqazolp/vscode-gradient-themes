@@ -4,7 +4,7 @@
 
 All notable changes to **VSCode Gradient Themes** will be documented in this file.
 
-## [Unreleased]
+## [67676767.67676767.67676769] - 2026-12-30
 
 ### Added
 - **17 new themes (29 in total)**: Graphite, Terracotta, Moss, Fog, Ume and Meadow, each in light and dark; Midnight (true black); and Colorblind and High Contrast pairs. The first six are also Studio palettes, under a new **Muted** tab.
@@ -14,12 +14,21 @@ All notable changes to **VSCode Gradient Themes** will be documented in this fil
 - **Pin to Project**: saves a palette in the project's settings (`gradientThemes.projectPalette`).
 - **Copy Code**: a short code for sharing a palette. Paste it into Studio to use it.
 - **Settings Sync** for favorites and custom palettes. Turn it off with `gradientThemes.syncPalettes`.
-- **Changeable shortcuts**: every Studio action is now a command. The default keys are the same.
+- **Changeable shortcuts**: every Studio action is now a command.
+- **Matching palettes**: Graphite, Terracotta, Moss, Fog, Ume and Meadow start with their own palette, until you pick one.
+- A short welcome page, and a message explaining what to do when macOS or file permissions block the color wash.
+
+### Changed
+- Strength is now `Alt+Shift+=` and `Alt+Shift+-`. The old keys took over VS Code's "copy line up / down".
+- `Alt+Shift+0` turns the wash off and back on with the same palette. Before, it switched to Gradient Classic first.
+- Soft, muted palettes show more color, and code on them is easier to read in dark themes.
 
 ### Fixed
 - Uninstalling the extension now removes the overlay from VS Code. Before, it stayed behind.
 - Disabling the overlay, or uninstalling, restores the editor settings that enabling it changed.
 - Comments, button labels and other faint text are easier to read in the original 12 themes, and keyboard focus is visible.
+- Terminal red and green are really red and green in the ten single-color themes (Glacier, Matcha, Rose and so on). Before, errors and successes were both the theme's own color.
+- Windows open faster (about 0.15 s in our test, more on slow networks): the overlay no longer loads its font from the web. The bundled copy, which VS Code had been refusing to load, is used instead.
 - The minimap no longer shows as a lighter or darker strip over the color wash.
 - Breathe stays still when your system or VS Code asks for reduced motion.
 - `add_color.py`: gray seeds stay gray instead of turning blue-violet, generated code colors always reach 4.5:1 contrast, and `list` works with the new themes.

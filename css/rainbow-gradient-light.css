@@ -1,7 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;500;600;700&display=swap');
 @font-face {
   font-family: "Comfortaa";
-  src: local("Comfortaa"), url("file:///Users/iamqazolp/Library/Fonts/Comfortaa.ttf") format("truetype");
+  src: local("Comfortaa"), url("../media/Comfortaa.ttf") format("truetype");
   font-weight: 300 700;
   font-style: normal;
 }

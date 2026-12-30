@@ -80,6 +80,9 @@ test("the real extension files build a block with a matching hash", () => {
   const html = overlay.patchHtml(ORIGINAL, real);
   assert.ok(overlay.hasHash(html, hash));
   assert.equal(overlay.unpatchHtml(html, ORIGINAL), ORIGINAL);
+  // A web request here holds up every window's startup, and file:// is blocked by VS Code
+  assert.ok(!/@import|url\("?(https?|file):/.test(real), "the overlay must not load anything from the web");
+  assert.ok(real.includes('url("vscode-file://vscode-app/'));
 });
 
 const GPU = "terminal.integrated.gpuAcceleration";

@@ -8,7 +8,7 @@
 
 > **Soft color washes for your editor.** Use any of the 29 built-in themes or drape a gentle gradient right over the theme you already love — in VS Code, Cursor, Windsurf, and Antigravity.
 
-![Theme Slideshow](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/rainbow-overview.gif)
+![Six themes with their color washes, then Gradient Studio](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/whats-new.gif)
 
 ---
 
@@ -62,6 +62,7 @@
 | `Gradient — High Contrast Light` | `Gradient — High Contrast Dark` |
 
 * **Colorblind** themes mark added and removed lines in blue and orange, and keep code colors distinct for red-green color blindness.
+* The themes from **Graphite** to **Meadow** start with their own matching palette. Once you pick a palette in Studio, yours is used everywhere.
 * **Midnight** and **High Contrast** start without the color wash. Pick a palette in Studio if you want it there.
 * To switch with your system's light and dark mode, run **Gradient Themes: Follow System Light / Dark Mode** from the Command Palette and choose a pair.
 
@@ -78,10 +79,12 @@
 | **Seamless / Per-Panel** | Click **`Seamless`** or press **`Alt / Option + Shift + S`** |
 | **Code Syntax Mode** | **`Alt / Option + Shift + C`** |
 | **Swap Corner Colors** | **`Alt / Option + Shift + R`** |
-| **Brightness / Strength** | **`Alt / Option + Shift + Up / Down`** |
+| **Brightness / Strength** | **`Alt / Option + Shift + =` / `-`** |
 | **Toggle Overlay On / Off** | Right-click **`↻`** or press **`Alt / Option + Shift + 0`** |
 
 You can change these in **Keyboard Shortcuts** — search for `Gradient Themes`.
+
+On battery? Turning **Syntax** off in Studio makes scrolling as light as plain VS Code. The gradient on code words is the only part that takes noticeable extra work.
 
 *(To completely remove the status-bar Studio & color wash at any time, run **Gradient Themes: Disable Gradient Overlay** from the Command Palette. This also restores the editor settings it changed. Uninstalling the extension does the same.)*
 

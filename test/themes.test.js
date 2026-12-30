@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
-const { contrast, oklabDistance } = require("../lib/color");
+const { contrast, oklabDistance, hexToOklch } = require("../lib/color");
 const { simulate, CVD_KINDS } = require("../lib/cvd");
 const { themeFromPalette } = require("../lib/theme-factory");
 
@@ -74,6 +74,18 @@ test("Midnight is true black", () => {
   }
 });
 
+test("terminal colors are the colors programs ask for", () => {
+  const hues = { Red: 25, Green: 148, Yellow: 85, Blue: 255 };
+  for (const { label, json } of themes) {
+    for (const [name, hue] of Object.entries(hues)) {
+      for (const key of [`terminal.ansi${name}`, `terminal.ansiBright${name}`]) {
+        const off = Math.abs(((hexToOklch(json.colors[key])[2] - hue + 540) % 360) - 180);
+        assert.ok(off <= 35, `${label}: ${key} is ${json.colors[key]}`);
+      }
+    }
+  }
+});
+
 test("colorblind themes keep code and diff colors apart", () => {
   const views = [(hex) => hex, ...CVD_KINDS.map((kind) => (hex) => simulate(hex, kind))];
   for (const { label, json } of themes.filter((t) => t.label.includes("Colorblind"))) {
@@ -86,6 +98,11 @@ test("colorblind themes keep code and diff colors apart", () => {
       ["gitDecoration.addedResourceForeground", "gitDecoration.deletedResourceForeground"],
       ["gitDecoration.addedResourceForeground", "gitDecoration.modifiedResourceForeground"],
       ["terminal.ansiRed", "terminal.ansiGreen"],
+      ["terminal.ansiRed", "terminal.ansiYellow"],
+      ["terminal.ansiGreen", "terminal.ansiYellow"],
+      ["terminal.ansiBrightRed", "terminal.ansiBrightGreen"],
+      ["terminal.ansiBrightRed", "terminal.ansiBrightYellow"],
+      ["terminal.ansiBrightGreen", "terminal.ansiBrightYellow"],
     ].map((keys) => keys.map((key) => c[key]));
     code.forEach((a, i) => code.slice(i + 1).forEach((b) => pairs.push([a, b])));
     for (const view of views) {
