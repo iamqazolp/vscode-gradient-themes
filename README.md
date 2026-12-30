@@ -1,101 +1,96 @@
-# <img src="https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/icon-animated.gif" width="38" height="38" align="top" alt="VSCode Gradient Themes Animated Logo" /> VSCode Gradient Themes
+# <img src="https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/icon-animated.gif" width="38" height="38" align="top" alt="" /> VSCode Gradient Themes
 
-[![VSCode Marketplace Version](https://img.shields.io/visual-studio-marketplace/v/iamqazolp.vscode-gradient-themes?label=VSCode%20Marketplace&logo=visual-studio-code&color=22c55e)](https://marketplace.visualstudio.com/items?itemName=iamqazolp.vscode-gradient-themes)
-[![VSCode Marketplace Downloads](https://img.shields.io/visual-studio-marketplace/d/iamqazolp.vscode-gradient-themes?label=Downloads&color=38bdf8)](https://marketplace.visualstudio.com/items?itemName=iamqazolp.vscode-gradient-themes)
-[![GitHub Repository](https://img.shields.io/badge/GitHub-iamqazolp%2Fvscode--gradient--themes-181717?logo=github)](https://github.com/iamqazolp/vscode-gradient-themes)
-[![Report Issue](https://img.shields.io/badge/Issues-Report%20Bug%20%2F%20Feature-f59e0b?logo=github)](https://github.com/iamqazolp/vscode-gradient-themes/issues)
+**Soft color washes for your editor.** Pick one of 41 themes, or lay a gentle gradient over the theme you already love.
+
+[![Get it on the VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-38bdf8)](https://marketplace.visualstudio.com/items?itemName=iamqazolp.vscode-gradient-themes)
+[![Latest release](https://img.shields.io/github/v/release/iamqazolp/vscode-gradient-themes?label=Release&color=22c55e)](https://github.com/iamqazolp/vscode-gradient-themes/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-a855f7.svg)](https://github.com/iamqazolp/vscode-gradient-themes/blob/main/LICENSE)
-
-> **Soft color washes for your editor.** Use any of the 41 built-in themes or drape a gentle gradient right over the theme you already love — in VS Code, Cursor, Windsurf, and Antigravity.
 
 ![Six themes with their color washes, then Gradient Studio](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/whats-new.gif)
 
----
+## Get Started
 
-## Lookbook
+1. Install **VSCode Gradient Themes** from the Extensions view, then click **Reload Window** when it asks.
+2. Press `Ctrl/Cmd + K`, then `Ctrl/Cmd + T`, and pick a theme that starts with **Gradient**.
+3. Click **Studio** in the status bar to try other palettes.
 
-| Sakura — *Light* | Borealis — *Dark* |
-| :---: | :---: |
-| ![Sakura Light](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/live-randomizer-light.png) | ![Borealis Dark](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/live-randomizer-dark.png) |
+## Keep the Theme You Have
 
-| Gradient Classic — *Light* | Glacier — *Pure Blue Light* |
-| :---: | :---: |
-| ![Gradient Classic Light](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/rainbow-overview.png) | ![Glacier Light](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/pure-blue-glacial.png) |
+One Dark, Catppuccin, GitHub, the VS Code default: the wash goes on top of any of them. `Alt/Option + Shift + 0` turns it off and on.
 
----
+![The default VS Code theme, before and after adding the color wash](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/before-after.jpg)
 
-## Play With Color (`Studio ▴` in the Status Bar)
+## Or Pick a New One
 
-| Gradient Studio — *Light* | Gradient Studio — *Dark* |
-| :---: | :---: |
-| ![Gradient Studio Light](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/gradient-studio-light.png) | ![Gradient Studio Dark](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/gradient-studio-dark.png) |
+Twelve soft palettes, each in light and dark, and each with its own matching gradient:
 
-* **One click, new mood** — Hit the dice in the status bar to roll a fresh palette, or open **Studio** to browse 42 presets and save your own 4-color mixes.
-* **Keep your favorite theme** — Already love One Dark, Catppuccin, or GitHub? Keep it! The color wash blends softly on top, and you can toggle it off anytime with **Mode**.
-* **Gentle motion** — Turn on **Breathe** to let colors drift slowly while you work (it pauses when you switch windows, and stays still if your system asks for reduced motion).
-* **Day and night palettes** — Studio remembers one palette for light themes and another for dark ones, and switches along with your theme.
-* **Save as Theme** — Turn any palette into a regular light and dark theme that works without the overlay.
-* **A palette per project** — Pin one to a repository so you can tell windows apart at a glance. It's saved in the project's settings, so teammates with the extension see it too.
-* **Share and sync** — **Copy Code** gives you a short code that anyone can paste into their Studio. Favorites and custom palettes follow you through Settings Sync.
-* **Every corner, your rules** — Keep one smooth wash across the whole window, or customize **Editor**, **Explorer**, **Chat**, **Terminal**, **Tabs**, **Selection**, and **Code Colors** separately.
+![Twelve theme pairs, light on the left and dark on the right](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/theme-pairs.jpg)
 
----
+There are 17 more:
 
-## Built-in Themes (`Cmd + K, Cmd + T`)
-
-| Light | Dark |
-| :--- | :--- |
-| `Gradient — Light` | `Gradient — Dark` |
-| `Gradient — Glacier Light` | `Gradient — Glacier Dark` |
-| `Gradient — Matcha Light` | `Gradient — Pine Dark` |
-| `Gradient — Rose Light` | `Gradient — Berry Dark` |
-| `Gradient — Cream Light` | `Gradient — Espresso Dark` |
-| `Gradient — Iris Light` | `Gradient — Plum Dark` |
-| `Gradient — Graphite Light` | `Gradient — Graphite Dark` |
-| `Gradient — Terracotta Light` | `Gradient — Terracotta Dark` |
-| `Gradient — Moss Light` | `Gradient — Moss Dark` |
-| `Gradient — Fog Light` | `Gradient — Fog Dark` |
-| `Gradient — Ume Light` | `Gradient — Ume Dark` |
-| `Gradient — Meadow Light` | `Gradient — Meadow Dark` |
-| `Gradient — Peony Light` | `Gradient — Peony Dark` |
-| `Gradient — Apricot Light` | `Gradient — Apricot Dark` |
-| `Gradient — Dawn Light` | `Gradient — Dawn Dark` |
-| `Gradient — Wisteria Light` | `Gradient — Wisteria Dark` |
-| `Gradient — Seafoam Light` | `Gradient — Seafoam Dark` |
-| `Gradient — Linen Light` | `Gradient — Linen Dark` |
-| | `Gradient — Midnight` *(true black)* |
-| `Gradient — Colorblind Light` | `Gradient — Colorblind Dark` |
-| `Gradient — High Contrast Light` | `Gradient — High Contrast Dark` |
+| | Light | Dark |
+| :--- | :--- | :--- |
+| **Four colors** | Light | Dark |
+| **Blue** | Glacier Light | Glacier Dark |
+| **Green** | Matcha Light | Pine Dark |
+| **Pink** | Rose Light | Berry Dark |
+| **Warm** | Cream Light | Espresso Dark |
+| **Purple** | Iris Light | Plum Dark |
+| **True black** | | Midnight |
+| **Colorblind-friendly** | Colorblind Light | Colorblind Dark |
+| **High contrast** | High Contrast Light | High Contrast Dark |
 
 * **Colorblind** themes mark added and removed lines in blue and orange, and keep code colors distinct for red-green color blindness.
-* The themes from **Graphite** to **Linen** start with their own matching palette. Once you pick a palette in Studio, yours is used everywhere.
 * **Midnight** and **High Contrast** start without the color wash. Pick a palette in Studio if you want it there.
-* To switch with your system's light and dark mode, run **Gradient Themes: Follow System Light / Dark Mode** from the Command Palette and choose a pair.
+* **Day and night:** run **Gradient Themes: Follow System Light / Dark Mode** from the Command Palette to switch along with your system.
+
+## Gradient Studio
+
+![Gradient Studio in light and dark](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/studio.jpg)
+
+* **Roll the dice** for a new look, or browse 42 palettes and mix your own.
+* **Breathe** lets the colors drift slowly while you work.
+* **Save as Theme** turns any palette into a regular light and dark theme.
+* **Pin to Project** gives a project its own colors, so you can tell your windows apart.
+* **Copy Code** shares a palette as a short code. Your palettes also follow you through Settings Sync.
+* **Color each part separately:** editor, explorer, chat, terminal, bars, selection and code.
+
+## Shortcuts
+
+| Action | `Alt/Option + Shift +` |
+| :--- | :---: |
+| Open Studio | `P` |
+| Random palette | `G` |
+| Previous palette | `Z` |
+| Color wash on / off | `0` |
+| Stronger / softer | `=` / `-` |
+| Breathe | `B` |
+| One wash / separate panels | `S` |
+| Code color mode | `C` |
+| Swap corner colors | `R` |
+
+To change them, open **Keyboard Shortcuts** and search for `Gradient Themes`.
+
+## Questions
+
+**VS Code says my installation "appears to be corrupt".**
+That's expected. Themes can't draw gradients on their own, so the color wash adds its styles to one of VS Code's own files, and VS Code notices the change. Click the gear on the message and choose **Don't Show Again**.
+
+**How do I remove it?**
+Run **Gradient Themes: Disable Gradient Overlay** to put that file and your editor settings back. The themes still work without the wash. Uninstalling the extension does the same cleanup.
+
+**The gradient isn't showing.**
+Reload the window first. On a Mac, VS Code may also need permission under **System Settings > Privacy & Security > App Management**. If a VS Code update removes the wash, the extension adds it back and asks you to reload.
+
+**Will it slow VS Code down?**
+Typing and idle use stay close to plain VS Code. Scrolling takes some extra graphics work, because every code word is painted with a gradient. On battery, you can turn **Syntax** off in Studio to avoid that.
+
+**Does it collect anything?**
+No. Usage events are only written to an Output panel on your own computer, and nothing is sent to me or anyone else. The one command that goes online, **Show Extension Telemetry & Marketplace Stats**, only looks up public download and star counts when you run it.
+
+**Does it work in Cursor, Windsurf or Antigravity?**
+It's made to work in editors built on VS Code, but VS Code itself gets the most testing. If you can't find it in your editor's store, download the `.vsix` file from the [latest release](https://github.com/iamqazolp/vscode-gradient-themes/releases/latest) and run **Extensions: Install from VSIX...** from the Command Palette. If something looks off, please [open an issue](https://github.com/iamqazolp/vscode-gradient-themes/issues).
 
 ---
 
-## Quick Shortcuts
-
-| Action | How |
-| :--- | :--- |
-| **Open Gradient Studio** | Click **`Studio ▴`** or press **`Alt / Option + Shift + P`** |
-| **Random Palette** | Click **`↻`** or press **`Alt / Option + Shift + G`** |
-| **Previous Palette** | **`Alt / Option + Shift + Z`** |
-| **Toggle Breathing** | Click **`Breathe`** or press **`Alt / Option + Shift + B`** |
-| **Seamless / Per-Panel** | Click **`Seamless`** or press **`Alt / Option + Shift + S`** |
-| **Code Syntax Mode** | **`Alt / Option + Shift + C`** |
-| **Swap Corner Colors** | **`Alt / Option + Shift + R`** |
-| **Brightness / Strength** | **`Alt / Option + Shift + =` / `-`** |
-| **Toggle Overlay On / Off** | Right-click **`↻`** or press **`Alt / Option + Shift + 0`** |
-
-You can change these in **Keyboard Shortcuts** — search for `Gradient Themes`.
-
-On battery? Turning **Syntax** off in Studio makes scrolling as light as plain VS Code. The gradient on code words is the only part that takes noticeable extra work.
-
-*(To completely remove the status-bar Studio & color wash at any time, run **Gradient Themes: Disable Gradient Overlay** from the Command Palette. This also restores the editor settings it changed. Uninstalling the extension does the same.)*
-
----
-
-## License
-
-MIT © [iamqazolp](https://github.com/iamqazolp) · CLI generator: [`COLOR_GUIDE.md`](https://github.com/iamqazolp/vscode-gradient-themes/blob/main/COLOR_GUIDE.md)
+MIT © [iamqazolp](https://github.com/iamqazolp) · [Changelog](https://github.com/iamqazolp/vscode-gradient-themes/blob/main/CHANGELOG.md) · [Make your own theme](https://github.com/iamqazolp/vscode-gradient-themes/blob/main/COLOR_GUIDE.md)
