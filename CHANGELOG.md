@@ -4,7 +4,7 @@
 
 All notable changes to **VSCode Gradient Themes** will be documented in this file.
 
-## [67676767.67676767.67676769] - 2026-12-30
+## [69696969.69696969.69696969] - 2026-12-30
 
 ### Added
 - **29 new themes (41 in total)**: Graphite, Terracotta, Moss, Fog, Ume, Meadow, Peony, Apricot, Dawn, Wisteria, Seafoam and Linen, each in light and dark; Midnight (true black); and Colorblind and High Contrast pairs. The pairs from Graphite to Linen are also Studio palettes, most of them under a new **Muted** tab.
