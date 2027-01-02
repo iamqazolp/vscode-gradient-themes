@@ -11,6 +11,7 @@ const overlay = require("./lib/overlay");
 const { OVERLAY_SETTINGS, planEnable, planRestore } = require("./lib/settings");
 const { loadCuratedPalettes, encodeShareCode, parsePalette } = require("./lib/palettes");
 const { StudioLink } = require("./lib/studio-link");
+const { listThemes } = require("./lib/theme-list");
 const { PUBLISHER: SAVED_THEME_PUBLISHER, buildThemeExtension } = require("./lib/vsix");
 const { STATE_FILE } = require("./uninstall");
 
@@ -531,9 +532,54 @@ async function useThemePair({ light, dark }) {
     await config.update("workbench.preferredDarkColorTheme", dark, global);
     return;
   }
-  const { kind } = vscode.window.activeColorTheme;
-  const { Light, HighContrastLight } = vscode.ColorThemeKind;
-  await config.update("workbench.colorTheme", [Light, HighContrastLight].includes(kind) ? light : dark, global);
+  const isLight = isLightKind(vscode.window.activeColorTheme.kind);
+  await config.update("workbench.colorTheme", isLight ? light : dark, global);
+}
+
+const isLightKind = (kind) =>
+  [vscode.ColorThemeKind.Light, vscode.ColorThemeKind.HighContrastLight].includes(kind);
+
+/** The setting that decides the current theme. There are two when VS Code follows the system. */
+function themeSetting(dark) {
+  const config = vscode.workspace.getConfiguration();
+  if (!config.get("window.autoDetectColorScheme")) return "workbench.colorTheme";
+  return dark ? "workbench.preferredDarkColorTheme" : "workbench.preferredLightColorTheme";
+}
+
+function currentThemeId() {
+  const dark = !isLightKind(vscode.window.activeColorTheme.kind);
+  return vscode.workspace.getConfiguration().get(themeSetting(dark), "");
+}
+
+/** Switch to a theme picked in the Studio, which covers notifications and so closes before one. */
+async function useTheme({ id, label, dark }) {
+  trackEvent("studio.useTheme");
+  const config = vscode.workspace.getConfiguration();
+  const write = (key, value) => {
+    // A theme set by the project would hide a change to the user's own settings
+    const info = config.inspect(key);
+    const inProject = info && info.workspaceValue !== undefined;
+    const { Workspace, Global } = vscode.ConfigurationTarget;
+    return config.update(key, value, inProject ? Workspace : Global);
+  };
+  try {
+    const key = themeSetting(dark);
+    await write(key, id);
+    const otherMode = dark === isLightKind(vscode.window.activeColorTheme.kind);
+    if (key === "workbench.colorTheme" || !otherMode) return;
+
+    studioLink.run("closeStudio");
+    const choice = await vscode.window.showInformationMessage(
+      `VS Code follows your system's light and dark mode, so “${label}” will show in ${dark ? "dark" : "light"} mode.`,
+      "Use It Now"
+    );
+    if (choice !== "Use It Now") return;
+    await write("workbench.colorTheme", id);
+    await write("window.autoDetectColorScheme", false);
+  } catch (err) {
+    studioLink.run("closeStudio");
+    vscode.window.showErrorMessage(`Could not change the theme: ${(err && err.message) || err}`);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -672,10 +718,19 @@ const STUDIO_COMMANDS = {
 function createStudioLink(context) {
   context.globalState.setKeysForSync([LIBRARY_KEY]);
   const config = () => vscode.workspace.getConfiguration("gradientThemes");
+  // Reading every theme takes a moment, so it waits until the Studio's theme list is first opened
+  let themes = null;
+  const isOurs = (id) =>
+    id === EXTENSION_ID.toLowerCase() || id.startsWith(`${SAVED_THEME_PUBLISHER}.`);
+  const loadThemes = async () => {
+    themes = await listThemes(vscode.extensions.all, isOurs);
+    link.publish();
+  };
   const link = new StudioLink(
     () => ({
       project: config().get("projectPalette", ""),
       library: config().get("syncPalettes", true) ? context.globalState.get(LIBRARY_KEY) || {} : null,
+      ...(themes ? { themes, theme: currentThemeId() } : {}),
     }),
     async (message) => {
       if (message.type === "saveTheme" && isPalette(message.palette)) {
@@ -684,6 +739,11 @@ function createStudioLink(context) {
         await pinProjectPalette(context, message.palette);
       } else if (message.type === "unpin") {
         await setProjectPalette(undefined);
+      } else if (message.type === "listThemes") {
+        await loadThemes();
+      } else if (message.type === "useTheme") {
+        const theme = (themes || []).find((t) => t.id === message.id);
+        if (theme) await useTheme(theme);
       } else if (message.type === "library" && message.library && config().get("syncPalettes", true)) {
         await context.globalState.update(LIBRARY_KEY, message.library);
         link.publish();
@@ -695,11 +755,15 @@ function createStudioLink(context) {
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration("gradientThemes.projectPalette") ||
-        e.affectsConfiguration("gradientThemes.syncPalettes")
+        e.affectsConfiguration("gradientThemes.syncPalettes") ||
+        (themes &&
+          (e.affectsConfiguration("workbench") || e.affectsConfiguration("window.autoDetectColorScheme")))
       ) {
         link.publish();
       }
-    })
+    }),
+    vscode.window.onDidChangeActiveColorTheme(() => themes && link.publish()),
+    vscode.extensions.onDidChange(() => themes && loadThemes())
   );
   return link;
 }

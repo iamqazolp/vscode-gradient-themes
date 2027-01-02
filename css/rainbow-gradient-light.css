@@ -931,6 +931,10 @@
   content: none !important;
   border: none !important;
 }
+/* VS Code's "connected" tabs grow a curved foot on each side, which shows as a white sliver beside our pill */
+.monaco-workbench :is(.part.panel, .part.sidebar, .part.auxiliarybar, .part.sessionspart) :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item.checked > .active-item-indicator::after {
+  content: none !important;
+}
 .monaco-workbench .part.sidebar :is(.title, .composite.title, .header-or-footer) .monaco-action-bar .action-item.checked > .active-item-indicator,
 .monaco-workbench.modern-ui-tabs .part.sidebar > :is(.title, .composite.title, .header-or-footer) > .composite-bar-container > .composite-bar > .monaco-action-bar .action-item:not(.icon).checked > .active-item-indicator,
 .monaco-workbench.modern-ui-tabs:not(.hc-black):not(.hc-light) .part.sidebar > :is(.title, .composite.title, .header-or-footer) > .composite-bar-container:not(.dragged-over):not(.dragged-over-head):not(.dragged-over-tail) > .composite-bar > .monaco-action-bar .action-item.icon.checked:not(:active) > .active-item-indicator {
@@ -1568,6 +1572,9 @@
 #prism-palette-popover .pp-btn-icon {
   padding: 0 7.5px;
 }
+#prism-palette-popover #pp-btn-mode {
+  min-width: 42px;
+}
 #prism-palette-popover .pp-btn:disabled {
   opacity: 0.38;
   cursor: default;
@@ -1851,6 +1858,27 @@
 #prism-palette-popover .pp-card.selected {
   border-color: rgba(59, 130, 246, 0.85);
   box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
+}
+/* The theme list takes the place of the palette tabs, grid and builder */
+#prism-palette-popover:not(.pp-themes) #prism-theme-tabs,
+#prism-palette-popover.pp-themes #prism-popover-tabs,
+#prism-palette-popover.pp-themes .pp-builder {
+  display: none;
+}
+#prism-palette-popover.pp-themes .pp-grid {
+  height: auto;
+  max-height: none;
+  flex: 1 1 244px;
+}
+#prism-palette-popover .pp-theme-card {
+  padding: 11px 12px;
+}
+#prism-palette-popover .pp-empty {
+  grid-column: 1 / -1;
+  padding: 22px;
+  text-align: center;
+  font-size: 11.5px;
+  opacity: 0.7;
 }
 #prism-palette-popover .pp-swatch {
   height: 8px;

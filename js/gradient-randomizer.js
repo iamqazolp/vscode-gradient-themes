@@ -2211,6 +2211,12 @@
   const rollHistory = [];
   let activeCategory = "all";
   let activeComponent = "all";
+
+  // The Studio's theme list. It comes from the extension, the first time it is opened.
+  let showingThemes = false;
+  let themeFilter = "all";
+  let installedThemes = null;
+  let currentThemeId = "";
   let breatheTimer = null;
   let breathePhase = 0;
   let morphSourceStops = null;
@@ -3679,6 +3685,20 @@
       }
     });
 
+    const onOffBtn = document.getElementById("pp-btn-mode");
+    if (onOffBtn) {
+      const part = COMPONENT_DEFS.find((d) => d.key === activeComponent);
+      const saved = getSavedPalette();
+      const isOn = part
+        ? (comps[part.key] || { enabled: true }).enabled
+        : !(saved && saved.isNativeOff);
+      onOffBtn.textContent = isOn ? "On" : "Off";
+      onOffBtn.classList.toggle("active", isOn);
+      onOffBtn.title = `Turn ${part ? part.label : "the color wash"} ${isOn ? "off" : "on"}${
+        part ? "" : " (Alt+Shift+0)"
+      }`;
+    }
+
     const bTitle = document.getElementById("pp-builder-title");
     if (bTitle) {
       if (activeComponent === "all") {
@@ -3696,8 +3716,100 @@
     refreshBuilderTools();
   }
 
+  const THEME_FILTERS = [
+    { id: "all", label: "All", test: () => true },
+    { id: "gradient", label: "Gradient", test: (t) => t.ours },
+    { id: "other", label: "Other", test: (t) => !t.ours },
+    { id: "light", label: "Light", test: (t) => !t.dark },
+    { id: "dark", label: "Dark", test: (t) => t.dark },
+  ];
+
+  /** Switch the Studio between palettes and themes, without changing its size. */
+  function showThemes(show) {
+    const pop = document.getElementById("prism-palette-popover");
+    if (!pop) return;
+    showingThemes = show;
+    pop.style.height = show ? getComputedStyle(pop).height : "";
+    pop.classList.toggle("pp-themes", show);
+    document.getElementById("prism-popover-grid").scrollTop = 0;
+    renderPaletteGrid();
+    refreshBuilderTools();
+    if (!show) return;
+    if (!installedThemes) sendToExtension({ type: "listThemes" });
+    const selected = pop.querySelector(".pp-theme-card.selected");
+    if (selected) selected.scrollIntoView({ block: "center" });
+  }
+
+  function receiveThemes(themes, current) {
+    if (!themes) return;
+    const first = !installedThemes;
+    const changed = first || current !== currentThemeId || themes.length !== installedThemes.length;
+    installedThemes = themes;
+    currentThemeId = current || "";
+    if (!changed || !showingThemes || !isPopoverOpen()) return;
+    renderThemeGrid();
+    const selected = document.querySelector("#prism-palette-popover .pp-theme-card.selected");
+    if (first && selected) selected.scrollIntoView({ block: "center" });
+  }
+
+  function renderThemeGrid() {
+    const grid = document.getElementById("prism-popover-grid");
+    if (!grid) return;
+    document.querySelectorAll("#prism-theme-tabs .pp-tab").forEach((tab) => {
+      tab.classList.toggle("active", tab.getAttribute("data-filter") === themeFilter);
+    });
+
+    const { test } = THEME_FILTERS.find((f) => f.id === themeFilter);
+    const themes = (installedThemes || []).filter(test);
+    const cards = themes.map((theme) => {
+      const card = document.createElement("div");
+      card.className = `pp-card pp-theme-card${theme.id === currentThemeId ? " selected" : ""}`;
+      card.style.backgroundColor = theme.bg;
+      card.style.color = theme.fg;
+      card.title = theme.label;
+
+      const name = document.createElement("span");
+      name.className = "pp-card-name";
+      name.textContent = theme.label.replace(/^Gradient — /, "");
+
+      const dots = document.createElement("span");
+      dots.className = "pp-dots";
+      theme.accents.forEach((color) => {
+        const dot = document.createElement("span");
+        dot.className = "pp-dot";
+        dot.style.background = color;
+        dots.appendChild(dot);
+      });
+
+      const row = document.createElement("div");
+      row.className = "pp-card-row";
+      row.append(name, dots);
+      card.appendChild(row);
+      card.addEventListener("click", () => {
+        // Shown right away; the extension's next message corrects it if the switch fails
+        currentThemeId = theme.id;
+        renderThemeGrid();
+        sendToExtension({ type: "useTheme", id: theme.id });
+      });
+      return card;
+    });
+    if (!cards.length) {
+      const empty = document.createElement("div");
+      empty.className = "pp-empty";
+      empty.textContent = installedThemes ? "No themes here." : "Loading themes…";
+      cards.push(empty);
+    }
+    const { scrollTop } = grid;
+    grid.replaceChildren(...cards);
+    grid.scrollTop = scrollTop;
+  }
+
   function renderPaletteGrid() {
     if (!isPopoverOpen()) return;
+    if (showingThemes) {
+      renderThemeGrid();
+      return;
+    }
     refreshPopoverTabs();
     const grid = document.getElementById("prism-popover-grid");
     if (!grid) return;
@@ -4101,6 +4213,12 @@
       const btn = document.getElementById(id);
       if (btn) btn.style.display = bridgeLive ? "" : "none";
     });
+    const themesBtn = document.getElementById("pp-btn-themes");
+    if (themesBtn) {
+      themesBtn.style.display = bridgeLive ? "" : "none";
+      themesBtn.classList.toggle("active", showingThemes);
+      themesBtn.title = showingThemes ? "Back to palettes" : "Change the VS Code theme";
+    }
     const tag = document.getElementById("pp-mode-tag");
     if (tag) {
       const paused = pausedTheme();
@@ -4117,6 +4235,7 @@
     const pop = document.getElementById("prism-palette-popover");
     if (!pop) return;
     pop.remove();
+    showingThemes = false;
     flushLibrary();
   }
 
@@ -4157,6 +4276,12 @@
     const actions = document.createElement("div");
     actions.className = "pp-actions";
 
+    const themesBtn = document.createElement("button");
+    themesBtn.id = "pp-btn-themes";
+    themesBtn.className = "pp-btn";
+    themesBtn.textContent = "Themes";
+    themesBtn.addEventListener("click", () => showThemes(!showingThemes));
+
     const breatheBtn = document.createElement("button");
     breatheBtn.id = "pp-btn-breathe";
     breatheBtn.className = `pp-btn${isBreathingEnabled() ? " active" : ""}`;
@@ -4182,11 +4307,10 @@
       }
     });
 
+    // Labelled "On" or "Off" by refreshPopoverHeaderAndIntensity
     const nativeBtn = document.createElement("button");
     nativeBtn.id = "pp-btn-mode";
     nativeBtn.className = "pp-btn";
-    nativeBtn.textContent = "Mode";
-    nativeBtn.title = "Turn overlay on/off (Alt+Shift+0)";
     nativeBtn.addEventListener("click", () => {
       if (activeComponent !== "all") {
         toggleComponentEnabled(activeComponent);
@@ -4201,6 +4325,7 @@
     closeBtn.title = "Close Studio (Esc)";
     closeBtn.addEventListener("click", closeStudio);
 
+    actions.appendChild(themesBtn);
     actions.appendChild(breatheBtn);
     actions.appendChild(rollBtn);
     actions.appendChild(nativeBtn);
@@ -4448,6 +4573,23 @@
       tabsBar.appendChild(t);
     });
 
+    // The same row while the theme list is showing
+    const themeTabs = document.createElement("div");
+    themeTabs.id = "prism-theme-tabs";
+    themeTabs.className = "pp-tabs";
+    THEME_FILTERS.forEach(({ id, label }) => {
+      const tab = document.createElement("button");
+      tab.setAttribute("data-filter", id);
+      tab.className = "pp-tab";
+      tab.textContent = label;
+      tab.addEventListener("click", () => {
+        themeFilter = id;
+        grid.scrollTop = 0;
+        renderThemeGrid();
+      });
+      themeTabs.appendChild(tab);
+    });
+
     // 4. Scrollable 2-Column Palette Grid
     const grid = document.createElement("div");
     grid.id = "prism-popover-grid";
@@ -4563,6 +4705,7 @@
     pop.appendChild(header);
     pop.appendChild(intSec);
     pop.appendChild(tabsBar);
+    pop.appendChild(themeTabs);
     pop.appendChild(grid);
     pop.appendChild(builder);
     wb.appendChild(pop);
@@ -5023,6 +5166,7 @@
     rotate: () => rotateActiveStops(false),
     toggleOverlay,
     openStudio: togglePalettePopover,
+    closeStudio,
     breathe: toggleBreathing,
     seamless: toggleSeamlessMode,
     syntaxMode: toggleSyntaxMode,
@@ -5106,6 +5250,7 @@
     if (!bridgeLive) return;
     receiveProject(data.project || "");
     receiveLibrary(data.library);
+    receiveThemes(data.themes, data.theme);
     actions.forEach(([id, name]) => {
       if (id <= bridgeLastAction) return;
       bridgeLastAction = id;

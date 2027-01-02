@@ -49,6 +49,7 @@ There are 17 more:
 ![Gradient Studio in light and dark](https://raw.githubusercontent.com/iamqazolp/vscode-gradient-themes/main/media/screenshots/studio.jpg)
 
 * **Roll the dice** for a new look, or browse 42 palettes and mix your own.
+* **Themes** lists every theme you have installed, with its colors. Click one to switch.
 * **Breathe** lets the colors drift slowly while you work.
 * **Save as Theme** turns any palette into a regular light and dark theme.
 * **Pin to Project** gives a project its own colors, so you can tell your windows apart.

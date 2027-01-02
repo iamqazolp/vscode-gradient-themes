@@ -4,6 +4,17 @@
 
 All notable changes to **VSCode Gradient Themes** will be documented in this file.
 
+## [69696969.69696969.69696996] - 2027-01-02
+
+### Added
+- **Themes in Studio**: the new **Themes** button lists every installed theme in its own colors, and a click switches to it.
+
+### Changed
+- The **Mode** button in Studio now says **On** or **Off**.
+
+### Fixed
+- A small white sliver no longer shows at the bottom-right corner of the active Terminal, Problems or sidebar tab.
+
 ## [69696969.69696969.69696969] - 2026-12-30
 
 ### Added
