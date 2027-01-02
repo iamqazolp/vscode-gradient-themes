@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write # lets the Marketplace verify this workflow, instead of a stored token
 
 jobs:
   release:
@@ -20,7 +21,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Verify syntax
         run: |
@@ -47,15 +48,9 @@ jobs:
           files: "*.vsix"
           generate_release_notes: true
 
-      - name: Publish to VSCode Marketplace (if VSCE_PAT secret is set)
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: |
-          if [ -n "$VSCE_PAT" ]; then
-            npx --yes @vscode/vsce publish --packagePath *.vsix -p "$VSCE_PAT"
-          else
-            echo "Skipping VSCode Marketplace publish (VSCE_PAT secret not configured)."
-          fi
+      # Needs the trusted publishing policy for this repository and release.yml on the Marketplace
+      - name: Publish to VSCode Marketplace
+        run: npx --yes @vscode/vsce publish --oidc --packagePath *.vsix
 
       - name: Publish to Open VSX Registry (if OVSX_PAT secret is set)
         env:
